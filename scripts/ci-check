@@ -5,12 +5,9 @@ set -euo pipefail
 : "${GITHUB_RUN_ID:?GitHub Actions run ID is required}"
 mkdir -p .reports
 rm -f .reports/outcomes.json .reports/sych-ci.json .reports/clippy.json
+: >.reports/clippy.json
 status=0
 just check || status=$?
-
-if [[ -f Cargo.toml ]] && command -v cargo >/dev/null 2>&1; then
-    cargo clippy --workspace --all-targets --all-features --message-format=json >.reports/clippy.json 2>/dev/null || true
-fi
 
 jq -n --argjson code "${status}" \
     '{schema_version: 1, commands: [{name: "just check", exit_code: $code}]}' >.reports/outcomes.json

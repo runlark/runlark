@@ -48,10 +48,13 @@ Cargo workspace не выдаётся за Rust validation. Legacy API, Temporal
 Actions pinned по SHA; read-only permissions; checkout не сохраняет credentials;
 `pull_request_target` не используется. CI и ожидание Sych — отдельные workflows.
 
-`scripts/ci-check` сохраняет реальный exit code и tested checkout SHA, включая merge checkout,
-в `sych-reports` (`outcomes.json`, `sych-ci.json`). Bootstrap не создаёт фиктивный `clippy.json`.
-При появлении Rust Clippy должен публиковать настоящую Cargo JSON диагностику и CI manifest
-должен указывать настоящий compiler/target/features. Missing evidence остаётся missing.
+`just lint-rust` запускает `cargo clippy` один раз с `--message-format=json -- -D warnings`,
+пишет поток Cargo JSON диагностики в `.reports/clippy.json` и печатает `message.rendered` через
+`jq`, сохраняя код возврата Clippy за счёт `pipefail`. `scripts/ci-check` инициализирует пустой
+`.reports/clippy.json` до `just check` (чтобы падение более раннего гейта не ломало выгрузку
+артефакта) и сохраняет реальный exit code, tested checkout SHA (включая merge checkout) и
+сведения о toolchain/target в `sych-reports` (`outcomes.json`, `sych-ci.json`, `clippy.json`) без
+повторного запуска Clippy. Missing evidence остаётся missing.
 
 Существующий upload-artifact `continue-on-error` сохранён: ошибка storage quota видна Sych
 как missing evidence и не подменяет exit code основного gate.

@@ -15,7 +15,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_BUILD_JOBS: "1"
   RUST_BACKTRACE: "1"
 
 jobs:
@@ -56,6 +55,9 @@ jobs:
           cache_save_post: true
       - name: Set up pinned tools and dependencies
         run: scripts/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run complete gate and write Sych evidence
         run: mise exec -- scripts/ci-check
       # The account's artifact storage quota is exhausted; a failed upload is missing Sych
