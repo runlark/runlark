@@ -40,7 +40,7 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 tokio = { version = "=1.54.1", features = ["full"] }
 axum = "=0.8.9"
 tower-http = { version = "=0.7.1", features = ["cors", "trace"] }
-clap = { version = "=4.6.9", features = ["derive"] }
+clap = { version = "=4.6.10", features = ["derive"] }
 tempfile = "=3.27.0"
 # reqwest 0.13 defaults to rustls with aws-lc-rs; keep native-tls like tokio-tungstenite.
 reqwest = { version = "=0.13.5", default-features = false, features = [
