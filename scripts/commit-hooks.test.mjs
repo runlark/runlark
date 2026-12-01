@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+    chmodSync,
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -166,4 +175,97 @@ test("an annotated tag cannot publish an invalid commit", (t) => {
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /untyped release change/);
     assert.notEqual(run(remote, "rev-parse", "--verify", "refs/tags/v0.1.0").status, 0);
+});
+
+const justDryRun = (...args) => {
+    const dir = mkdtempSync(join(tmpdir(), "runlark-mise-"));
+
+    try {
+        writeFileSync(join(dir, "empty-global.toml"), "");
+        const result = spawnSync("mise", ["exec", "--", "just", "--dry-run", ...args], {
+            cwd: root,
+            env: {
+                ...process.env,
+                MISE_CONFIG_FILE: join(dir, "empty-global.toml"),
+                MISE_QUIET: "1",
+                MISE_TRUSTED_CONFIG_PATHS: root,
+            },
+            encoding: "utf8",
+        });
+
+        assert.equal(result.status, 0, result.stderr);
+        return result.stderr.trim().split("\n").filter(Boolean);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+};
+
+test("check + ci-check invoke cargo clippy once and test invokes cargo test once", (t) => {
+    const checkLines = justDryRun("check");
+    const testLines = justDryRun("test");
+    const { local } = fixture(t);
+    const bin = join(local, "bin");
+    const cargoLog = join(local, "cargo-calls.log");
+
+    mkdirSync(bin);
+    mkdirSync(join(local, "scripts"));
+    writeFileSync(join(local, "Cargo.toml"), '[workspace]\nmembers = []\nresolver = "2"\n');
+    writeFileSync(cargoLog, "");
+    copyFileSync(join(root, "scripts/ci-check"), join(local, "scripts/ci-check"));
+    chmodSync(join(local, "scripts/ci-check"), 0o755);
+    writeFileSync(
+        join(bin, "cargo"),
+        `#!/usr/bin/env bash\nprintf 'cargo %s\\n' "$*" >>${JSON.stringify(cargoLog)}\n`,
+    );
+    chmodSync(join(bin, "cargo"), 0o755);
+
+    const runCiCheck = (justBody) => {
+        writeFileSync(join(bin, "just"), `#!/usr/bin/env bash\nset -euo pipefail\n${justBody}\n`);
+        chmodSync(join(bin, "just"), 0o755);
+        return spawnSync(join(local, "scripts/ci-check"), [], {
+            cwd: local,
+            env: {
+                ...env(local),
+                GITHUB_REPOSITORY: "runlark/runlark",
+                GITHUB_RUN_ID: "42",
+                PATH: `${bin}:${process.env.PATH ?? ""}`,
+            },
+            encoding: "utf8",
+        });
+    };
+
+    const sampleJson = '{"reason":"build-finished","success":true}\n';
+    const ok = runCiCheck(
+        `mkdir -p .reports\nprintf '%s\\n' '${sampleJson.trim()}' >.reports/clippy.json`,
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+
+    const cargoCalls = readFileSync(cargoLog, "utf8").split("\n").filter(Boolean);
+    const clippyInvocations = [
+        ...checkLines.filter((line) => /\bcargo clippy\b/.test(line)),
+        ...cargoCalls.filter((line) => /\bcargo clippy\b/.test(line)),
+    ];
+    assert.equal(
+        clippyInvocations.length,
+        1,
+        `expected 1 cargo clippy, got: ${clippyInvocations.join(" | ")}`,
+    );
+    assert.equal(readFileSync(join(local, ".reports/clippy.json"), "utf8"), sampleJson);
+
+    const cargoTestLines = testLines.filter((line) => /\bcargo test\b/.test(line));
+    assert.equal(
+        cargoTestLines.length,
+        1,
+        `expected 1 cargo test line, got: ${cargoTestLines.join(" | ")}`,
+    );
+
+    const earlyFail = runCiCheck("exit 7");
+    assert.equal(earlyFail.status, 7, earlyFail.stderr);
+    assert.equal(existsSync(join(local, ".reports/clippy.json")), true);
+    assert.equal(readFileSync(join(local, ".reports/clippy.json"), "utf8"), "");
+    assert.equal(
+        JSON.parse(readFileSync(join(local, ".reports/outcomes.json"), "utf8")).commands[0]
+            .exit_code,
+        7,
+    );
 });
