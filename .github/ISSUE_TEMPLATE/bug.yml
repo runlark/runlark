@@ -1,0 +1,44 @@
+name: Bug report
+description: Report behaviour that contradicts GLOSSARY.md, an ADR, a requirement ID or documented behaviour.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `runlark/runlark` is public. Never paste API keys, tokens, cookies, `auth.json`, keyring contents, private prompts or full transcripts. For undisclosed security vulnerabilities, use [private vulnerability reporting](https://github.com/runlark/runlark/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the observed behaviour using terms from `GLOSSARY.md`.
+    validations:
+      required: true
+  - type: textarea
+    id: what-was-expected
+    attributes:
+      label: What was expected
+      description: Cite the `GLOSSARY.md` entry, ADR (`docs/adr/...`), requirement ID (`req-...`) or doc section that this contradicts.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal commands or actions that reproduce the failure.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Runlark version or commit
+      description: Output of `runlark --version` (once #95 lands); until then, `git rev-parse HEAD` of the checkout the binary was built from.
+      placeholder: e.g. 1fcb63cc988aaede36ac189cbd64e8a0f183b05c
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence
+      description: Redacted CLI output, error messages or log excerpts proving the bug (strip all secrets, tokens, `auth.json`, keyring data and transcripts).
+    validations:
+      required: true
