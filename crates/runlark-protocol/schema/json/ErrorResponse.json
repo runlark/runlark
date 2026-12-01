@@ -23,16 +23,8 @@
     "JsonRpcVersion": {
       "const": "2.0",
       "type": "string"
-    }
-  },
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
-  "description": "Error JSON-RPC 2.0 response envelope carrying `error` without `result`.",
-  "properties": {
-    "error": {
-      "$ref": "#/$defs/ErrorObject"
     },
-    "id": {
+    "RequestId": {
       "anyOf": [
         {
           "format": "int64",
@@ -45,6 +37,24 @@
         }
       ],
       "description": "JSON-RPC 2.0 request correlation identifier (integer or string)."
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Error JSON-RPC 2.0 response envelope carrying `error` without `result`.",
+  "properties": {
+    "error": {
+      "$ref": "#/$defs/ErrorObject"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RequestId"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "jsonrpc": {
       "$ref": "#/$defs/JsonRpcVersion"

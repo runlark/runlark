@@ -35,7 +35,7 @@ pub struct MethodMetadata {
     pub direction: MethodDirection,
     pub params_type: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", ts(optional))]
+    #[cfg_attr(feature = "schema", ts(optional = nullable))]
     pub result_type: Option<String>,
     pub experimental: bool,
 }

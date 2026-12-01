@@ -3,4 +3,4 @@
 /**
  * Client metadata sent during `initialize`.
  */
-export type ClientInfo = { name: string, title?: string, version: string, };
+export type ClientInfo = { name: string, title?: string | null, version: string, };

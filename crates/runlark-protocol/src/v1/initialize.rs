@@ -55,6 +55,8 @@ impl TryFrom<String> for CommandId {
 }
 
 /// Receipt returned by every mutating protocol method.
+///
+/// Intentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +64,7 @@ pub struct CommandReceipt {
     pub command_id: CommandId,
     pub replayed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", ts(optional))]
+    #[cfg_attr(feature = "schema", ts(optional = nullable))]
     pub revision: Option<u64>,
 }
 
@@ -74,7 +76,7 @@ pub struct ClientInfo {
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", ts(optional))]
+    #[cfg_attr(feature = "schema", ts(optional = nullable))]
     pub title: Option<String>,
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub version: String,
@@ -86,9 +88,14 @@ pub struct ClientInfo {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ClientCapabilities {
     #[serde(default)]
+    #[cfg_attr(feature = "schema", ts(optional, as = "Option<bool>"))]
     pub experimental_api: bool,
     #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(extend("uniqueItems" = true)),
+        ts(optional, as = "Option<Vec<String>>")
+    )]
     pub opt_out_notification_methods: Vec<String>,
 }
 
@@ -100,15 +107,20 @@ pub struct InitializeParams {
     pub protocol_version: u32,
     pub client_info: ClientInfo,
     #[serde(default)]
+    #[cfg_attr(feature = "schema", ts(optional, as = "Option<ClientCapabilities>"))]
     pub capabilities: ClientCapabilities,
 }
 
 /// Server identity returned by `initialize`.
+///
+/// Intentionally omits `deny_unknown_fields` so v1 server metadata can gain fields compatibly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub name: String,
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub version: String,
 }
 
@@ -124,6 +136,9 @@ impl ServerInfo {
 }
 
 /// Result of a successful `initialize` handshake request.
+///
+/// Intentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly while
+/// clients ignore unknown fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

@@ -135,5 +135,6 @@ pub struct InvalidParamsData {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UnsupportedProtocolVersionData {
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub supported: Vec<u32>,
 }

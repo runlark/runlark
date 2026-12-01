@@ -30,16 +30,12 @@
         "id": {
           "anyOf": [
             {
-              "format": "int64",
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808,
-              "type": "integer"
+              "$ref": "#/$defs/RequestId"
             },
             {
-              "type": "string"
+              "type": "null"
             }
-          ],
-          "description": "JSON-RPC 2.0 request correlation identifier (integer or string)."
+          ]
         },
         "jsonrpc": {
           "$ref": "#/$defs/JsonRpcVersion"

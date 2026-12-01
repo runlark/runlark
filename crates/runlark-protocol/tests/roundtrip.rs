@@ -101,6 +101,21 @@ fn error_response_and_command_receipt_roundtrip_to_identical_bytes() {
         error_fixture
     );
 
+    let null_id_error =
+        br#"{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}"#;
+    let Message::Response(null_resp) = Message::parse(null_id_error).expect("parse null-id error")
+    else {
+        panic!("expected Response");
+    };
+    let Response::Error(ref null_err_resp) = null_resp else {
+        panic!("expected ErrorResponse");
+    };
+    assert_eq!(null_err_resp.id, None);
+    assert_eq!(
+        serde_json::to_vec(&null_resp).expect("serialise null-id error"),
+        null_id_error
+    );
+
     let receipt_fixture = br#"{"commandId":"cmd-7","replayed":false,"revision":4}"#;
     let receipt: CommandReceipt =
         serde_json::from_slice(receipt_fixture).expect("parse CommandReceipt");

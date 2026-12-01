@@ -219,9 +219,23 @@ pub struct SuccessResponse {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ErrorResponse {
     pub jsonrpc: JsonRpcVersion,
-    #[cfg_attr(feature = "schema", schemars(required))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(required, schema_with = "nullable_request_id_schema")
+    )]
     pub id: Option<RequestId>,
     pub error: ErrorObject,
+}
+
+#[cfg(feature = "schema")]
+fn nullable_request_id_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    let req_id_ref = generator.subschema_for::<RequestId>();
+    schemars::json_schema!({
+        "anyOf": [
+            req_id_ref,
+            { "type": "null" }
+        ]
+    })
 }
 
 /// JSON-RPC 2.0 response message (`SuccessResponse` or `ErrorResponse`, mutually exclusive).

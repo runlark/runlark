@@ -2,5 +2,7 @@
 
 /**
  * Server identity returned by `initialize`.
+ *
+ * Intentionally omits `deny_unknown_fields` so v1 server metadata can gain fields compatibly.
  */
 export type ServerInfo = { name: string, version: string, };

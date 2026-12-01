@@ -9,6 +9,7 @@
         "minimum": 0,
         "type": "integer"
       },
+      "minItems": 1,
       "type": "array"
     }
   },

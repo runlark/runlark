@@ -3,5 +3,7 @@ import type { CommandId } from "./CommandId";
 
 /**
  * Receipt returned by every mutating protocol method.
+ *
+ * Intentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly.
  */
-export type CommandReceipt = { commandId: CommandId, replayed: boolean, revision?: number, };
+export type CommandReceipt = { commandId: CommandId, replayed: boolean, revision?: number | null, };

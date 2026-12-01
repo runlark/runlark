@@ -1,12 +1,14 @@
 {
   "$defs": {
     "ServerInfo": {
-      "description": "Server identity returned by `initialize`.",
+      "description": "Server identity returned by `initialize`.\n\nIntentionally omits `deny_unknown_fields` so v1 server metadata can gain fields compatibly.",
       "properties": {
         "name": {
+          "minLength": 1,
           "type": "string"
         },
         "version": {
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -18,7 +20,7 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Result of a successful `initialize` handshake request.",
+  "description": "Result of a successful `initialize` handshake request.\n\nIntentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly while\nclients ignore unknown fields.",
   "properties": {
     "protocolVersion": {
       "format": "uint32",

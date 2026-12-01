@@ -3,4 +3,4 @@
 /**
  * Per-connection capability opt-ins declared by the client during `initialize`.
  */
-export type ClientCapabilities = { experimentalApi: boolean, optOutNotificationMethods: Array<string>, };
+export type ClientCapabilities = { experimentalApi?: boolean, optOutNotificationMethods?: Array<string>, };

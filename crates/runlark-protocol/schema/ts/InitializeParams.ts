@@ -5,4 +5,4 @@ import type { ClientInfo } from "./ClientInfo";
 /**
  * Parameters for the `initialize` lifecycle request.
  */
-export type InitializeParams = { protocolVersion: number, clientInfo: ClientInfo, capabilities: ClientCapabilities, };
+export type InitializeParams = { protocolVersion: number, clientInfo: ClientInfo, capabilities?: ClientCapabilities, };

@@ -3,5 +3,8 @@ import type { ServerInfo } from "./ServerInfo";
 
 /**
  * Result of a successful `initialize` handshake request.
+ *
+ * Intentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly while
+ * clients ignore unknown fields.
  */
 export type InitializeResult = { protocolVersion: number, serverInfo: ServerInfo, };

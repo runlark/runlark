@@ -4,4 +4,4 @@ import type { MethodDirection } from "./MethodDirection";
 /**
  * Owned schema representation of [`MethodDescriptor`] for JSON Schema / TypeScript export.
  */
-export type MethodMetadata = { method: string, direction: MethodDirection, paramsType: string, resultType?: string, experimental: boolean, };
+export type MethodMetadata = { method: string, direction: MethodDirection, paramsType: string, resultType?: string | null, experimental: boolean, };
