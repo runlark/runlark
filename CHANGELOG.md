@@ -3,6 +3,7 @@
 ## Unreleased
 
 - SQLite (#67): `schema_migrations` проверяет строгий префикс версий и SHA-256 контрольные суммы SQL без записи при отказе (`SchemaFromNewerBuild`, `SchemaMigrationChanged`, `SchemaMigrationsOutOfOrder`), дозаполняет суммы версий 1–5 и перед миграцией существующей базы сохраняет проверенную (`PRAGMA integrity_check`) резервную копию `VACUUM INTO` в `<data_dir>/backups/` (`0700`/`0600`, с хранением трёх новейших копий); добавлена заполненная фикстура схемы v5 и правила миграций в `docs/development.md`.
+- Docs (#47): добавлены `SECURITY.md`, `CONTRIBUTING.md`, формы задач `.github/ISSUE_TEMPLATE/{config,task,bug,dogfooding-incident}.yml` (с отключением пустых issue и ссылкой на закрытое сообщение об уязвимости) и раздел `Acceptance Criteria` + `Closes #` в `.github/pull_request_template.md`.
 - CI (#90): удалены дубли `lint-wasm`/`lint-ts` и лишние npm-скрипты; `pre-commit` переведён на офлайн `just lint-fast`.
 - CI (#89): добавлен `Swatinem/rust-cache`, снят `CARGO_BUILD_JOBS=1`, объединён `cargo test` и убран второй запуск `cargo clippy`.
 - Legacy REST-демон больше не отвечает браузерам чужих сайтов (ADR 0001, до удаления REST в #73): убран permissive CORS, запрос с не-loopback `Host` получает `403 forbidden_host`, POST без `Content-Type: application/json` получает `415 json_body_required` до запуска обработчика, а `runlark daemon --host` принимает только `127.0.0.1`/другой loopback IP, `::1` или `localhost` и иначе завершается ошибкой до создания каталога данных. Клиент доски DSH-плагина отправляет `{}` в POST без тела.
