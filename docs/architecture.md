@@ -30,10 +30,11 @@ web/                    reusable React UI and FEOD modules mounted through DSH
 wit/                    versioned plugin contracts
 ```
 
-Domain не зависит от storage/runtime/I/O. Local writer атомарно сохраняет переход, журнал и outbox;
-внешние effects выполняются после commit. CLI, UI и chat tools используют одну command layer.
-Авторизация проверяется на границе и перед внешним действием. Decisions и publish ожидают
-конкретную ревизию результата. Unknown delivery не повторяется с новой identity.
+Domain не зависит от storage/runtime/I/O. Каждое соединение SQLite открывается с `journal_mode = WAL`,
+`synchronous = FULL`, `foreign_keys = ON` и `busy_timeout = 5000`: local writer атомарно фиксирует
+переход, журнал и outbox на диске до запуска внешних effects. CLI, UI и chat tools используют одну
+command layer. Авторизация проверяется на границе и перед внешним действием. Decisions и publish
+ожидают конкретную ревизию результата. Unknown delivery не повторяется с новой identity.
 
 До первого файла или импорта объявить реальные компоненты в `easement.yml`, выполнить
 `easement explain`/`propose` и включить `easement check --require-evidence` в `just check`.
