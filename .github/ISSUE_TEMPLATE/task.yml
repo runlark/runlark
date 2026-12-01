@@ -1,0 +1,64 @@
+name: Task (flick format)
+description: Propose a bounded implementation, refactor, research spike or documentation task.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the domain terms from `GLOSSARY.md` (no avoided terms). English is enough — maintainers add the Russian `<details>` translation. Never paste tokens, `auth.json`, keyring contents or transcripts.
+  - type: textarea
+    id: problem-and-outcome
+    attributes:
+      label: Problem and outcome
+      description: State what is wrong or missing today and the observable outcome after this task lands.
+    validations:
+      required: true
+  - type: textarea
+    id: current-state-and-evidence
+    attributes:
+      label: Current state and evidence
+      description: Cite exact files, line ranges, commits, command outputs or ADRs proving the current state.
+    validations:
+      required: true
+  - type: textarea
+    id: domain-model
+    attributes:
+      label: Domain model
+      description: Name the bounded context, affected aggregates/commands/events (or none), invariant/req-ID, and `GLOSSARY.md` terms.
+    validations:
+      required: true
+  - type: textarea
+    id: work-and-boundaries
+    attributes:
+      label: Work and boundaries
+      description: List the concrete changes to make and state explicitly what is out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies-and-related-work
+    attributes:
+      label: Dependencies and related work
+      description: Name the parent epic, blocking issues, unlocked work and related issues or ADRs.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Verifiable checklist items, each naming its requirement ID where applicable.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: definition-of-done
+    attributes:
+      label: Definition of Done
+      description: Test-first expectations, `mise exec -- just check`, current-head CI/Sych, docs/CHANGELOG updates and PR shape.
+    validations:
+      required: true
+  - type: textarea
+    id: russian-translation
+    attributes:
+      label: Русская версия (optional)
+      description: Optional Russian translation of the sections above; maintainers can add this during triage.
+    validations:
+      required: false
