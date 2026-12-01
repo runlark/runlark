@@ -85,6 +85,7 @@ pub struct LedgerEntry<'a> {
     pub aggregate_type: &'static str,
     pub aggregate_id: &'a str,
     pub command_type: &'static str,
+    pub not_found_code: &'static str,
     pub now: Timestamp,
     pub prior_revision: fn(&str) -> Option<Revision>,
     pub encode: &'a dyn Fn(Revision) -> Result<LedgerPayload, StorageError>,
@@ -123,6 +124,15 @@ where
                 ));
             }
             let loaded = R::load(tx, id)?;
+            if loaded.revision == Revision(0) {
+                return Err(AppError::NotFound {
+                    code: ledger_entry.not_found_code,
+                    message: format!(
+                        "{} not found: {}",
+                        ledger_entry.aggregate_type, ledger_entry.aggregate_id
+                    ),
+                });
+            }
             return Ok((
                 CommandOutcome {
                     state: loaded.state,

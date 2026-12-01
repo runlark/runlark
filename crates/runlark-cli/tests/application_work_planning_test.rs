@@ -1,5 +1,6 @@
 use reqwest::Client;
-use runlark_cli::{AppState, StreamEventNotification, build_router};
+use runlark_cli::application::work_planning;
+use runlark_cli::{AppError, AppState, StreamEventNotification, build_router};
 use runlark_domain::{BoardCommand, CommandId, Revision, TaskId, Timestamp, UpdateTaskPlanCommand};
 use runlark_local::{TaskStore, initialize_schema, open_sqlite, sha256_hex};
 use serde_json::{Value, json};
@@ -256,7 +257,7 @@ async fn stale_revision_and_rejected_updates_emit_zero_notifications_and_replay_
     assert_eq!(stale_json["actual_revision"], 2);
     assert!(drain_notifications(&mut rx).is_empty());
 
-    // Blank plan text is rejected and emits 0 notifications.
+    // Blank plan text on an existing task returns 400 invalid_plan with 0 notifications.
     let (blank_status, blank_json) = post_json(
         &client,
         &plan_url,
@@ -266,11 +267,25 @@ async fn stale_revision_and_rejected_updates_emit_zero_notifications_and_replay_
         }),
     )
     .await;
-    assert!(blank_status == 400 || blank_status == 422);
+    assert_eq!(blank_status, 400);
     assert_eq!(blank_json["error"], "invalid_plan");
     assert!(drain_notifications(&mut rx).is_empty());
 
-    // Missing task returns 404 task_not_found and emits 0 notifications.
+    // Missing task takes precedence (404 task_not_found) even when plan_text is blank.
+    let (blank_missing_status, blank_missing_json) = post_json(
+        &client,
+        &format!("{base}/api/v1/tasks/tsk_missing/plan"),
+        &json!({
+            "command_id": "cmd_plan_blank_missing",
+            "plan_text": "   "
+        }),
+    )
+    .await;
+    assert_eq!(blank_missing_status, 404);
+    assert_eq!(blank_missing_json["error"], "task_not_found");
+    assert!(drain_notifications(&mut rx).is_empty());
+
+    // Missing task with valid text returns 404 task_not_found and emits 0 notifications.
     let (missing_status, missing_json) = post_json(
         &client,
         &format!("{base}/api/v1/tasks/tsk_missing/plan"),
@@ -283,6 +298,29 @@ async fn stale_revision_and_rejected_updates_emit_zero_notifications_and_replay_
     assert_eq!(missing_status, 404);
     assert_eq!(missing_json["error"], "task_not_found");
     assert!(drain_notifications(&mut rx).is_empty());
+
+    handle.abort();
+}
+
+#[tokio::test]
+async fn legacy_ledger_row_replays_and_missing_task_on_replay_returns_not_found() {
+    let temp = TempDir::new().expect("tempdir");
+    let (client, base, state, handle) = start_daemon(&temp).await;
+    let mut rx = state.subscribe_events();
+    let plan_url = format!("{base}/api/v1/tasks/tsk_plan_1/plan");
+
+    let (status, _) = post_json(
+        &client,
+        &plan_url,
+        &json!({
+            "command_id": "cmd_plan_seed_v2",
+            "plan_text": "Initial approved plan",
+            "expected_revision": 1
+        }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(drain_notifications(&mut rx).len(), 1);
 
     // Pre-existing board_commands row written in BoardCommand::UpdateTaskPlan format replays cleanly.
     {
@@ -322,6 +360,33 @@ async fn stale_revision_and_rejected_updates_emit_zero_notifications_and_replay_
     assert_eq!(legacy_json["plan_version"], 2);
     assert_eq!(count_plan_updated_events(&state), 1);
     assert!(drain_notifications(&mut rx).is_empty());
+
+    // Replaying a ledger row whose target task row is absent returns NotFound, never Absent Ok.
+    {
+        let mut conn = state.get_connection().expect("db conn");
+        conn.execute("DELETE FROM tasks WHERE task_id = 'tsk_plan_1'", [])
+            .expect("delete task row");
+        let err = work_planning::update_plan(
+            &mut conn,
+            &state.after_commit,
+            &CommandId::from("cmd_legacy_row"),
+            &TaskId::from("tsk_plan_1"),
+            "Initial approved plan".to_string(),
+            None,
+            Timestamp(2000),
+        )
+        .expect_err("replay against missing task row must return NotFound");
+        assert!(
+            matches!(
+                err,
+                AppError::NotFound {
+                    code: "task_not_found",
+                    ..
+                }
+            ),
+            "unexpected replay error: {err:?}"
+        );
+    }
 
     handle.abort();
 }

@@ -230,7 +230,8 @@ async fn advance_clarification_run(
 /// Updates a task's plan (`plan_version += 1`) and optionally approves the plan into `Implementation`.
 ///
 /// # Errors
-/// Returns `400`/`422` if `plan_text` is blank, `404` if task missing, `409` on revision/command conflict.
+/// Returns `404` (`task_not_found`) when the task does not exist (evaluated before plan text
+/// validation), `400` (`invalid_plan`) when `plan_text` is blank, or `409` on revision/command conflict.
 pub async fn plan_task(
     State(state): State<AppState>,
     Path(id): Path<String>,

@@ -35,7 +35,7 @@ fn decide_on_blank_text_returns_blank_text() {
 }
 
 #[test]
-fn decide_checks_version_overflow_with_checked_add() {
+fn decide_on_max_version_returns_version_exhausted() {
     let state = PlanState::Present {
         version: u32::MAX,
         text: Some("existing".to_string()),
@@ -104,7 +104,7 @@ fn decide_and_fold_increment_version_and_preserve_plan_text() {
 }
 
 #[test]
-fn outer_domain_conversions_map_serde_shapes_to_and_from_kernel() {
+fn outer_domain_conversions_map_domain_shapes_into_kernel_and_journal_event() {
     let task = Task {
         id: TaskId::from("tsk_1"),
         project_id: ProjectId::from("proj_1"),

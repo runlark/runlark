@@ -55,7 +55,12 @@ pub fn app_error_to_http(err: AppError) -> ApiError {
     match err {
         AppError::NotFound { code, message } => api_error(StatusCode::NOT_FOUND, code, message),
         AppError::Rejected { code, message } => {
-            api_error(StatusCode::UNPROCESSABLE_ENTITY, code, message)
+            let status = if code == "invalid_plan" {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::UNPROCESSABLE_ENTITY
+            };
+            api_error(status, code, message)
         }
         AppError::RevisionMismatch { expected, actual } => revision_mismatch_http(expected, actual),
         AppError::CommandPayloadConflict(id) => api_error(

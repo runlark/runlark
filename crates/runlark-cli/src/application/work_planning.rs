@@ -55,6 +55,7 @@ pub fn update_plan(
         aggregate_type: "task",
         aggregate_id: task_id.as_ref(),
         command_type: "update_task_plan",
+        not_found_code: "task_not_found",
         now,
         prior_revision: prior_plan_expected_revision,
         encode: &encode,
