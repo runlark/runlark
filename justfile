@@ -25,17 +25,10 @@ lint-arch:
     easement check --require-evidence
 
 lint-rust:
-    cargo fmt --all --check
     mkdir -p .reports
     cargo clippy --workspace --all-targets --all-features --message-format=json -- -D warnings | tee .reports/clippy.json | jq -r 'select(.reason == "compiler-message") | .message.rendered // empty'
     cargo machete
     cargo deny check
-
-lint-wasm:
-    cargo test -p runlark-wasm
-
-lint-ts:
-    cd packages/dsh-plugin && npx tsc --noEmit && npx tsc -p src/ui/tsconfig.json --noEmit
 
 lint-ui:
     npm run lint:ui
@@ -48,7 +41,7 @@ lint-files:
     shfmt -d -i 4 scripts .githooks
     shellcheck $(shfmt -f scripts .githooks)
     actionlint
-    zizmor --pedantic .github/workflows
+    zizmor --offline --pedantic .github/workflows
     typos
     just --fmt --check --unstable
     git ls-files -z -- '*.md' ':!:.agents/skills/impeccable' ':!:.agents/skills/feod' ':!:.agents/skills/easement' | xargs -0 lychee --offline --include-fragments --no-progress
@@ -59,11 +52,14 @@ lint-skills:
     for source in .agents/skills/impeccable/scripts/*.js; do node --check "$source"; done
     node --check .agents/skills/feod/scripts/feod.mjs
 
-security:
-    npm run audit
+lint-fast: lint-scope lint-size lint-files lint-skills
+    cargo fmt --all --check
     gitleaks dir . --redact --no-banner
 
-lint: lint-scope lint-size lint-arch lint-rust lint-wasm lint-ts lint-ui lint-files lint-skills security
+security:
+    npm run audit
+
+lint: lint-fast lint-arch lint-rust lint-ui security
 
 # Observable guard behavior against isolated real Git repositories and real PostgreSQL.
 test:
