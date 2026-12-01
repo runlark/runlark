@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs (#50): документация (`README.md`, `AGENTS.md`, `PRODUCT.md`, `docs/{architecture,development,gates}.md`, `ROADMAP.md`, `.agents/skills/runlark-workflows/SKILL.md`) переписана вокруг 10 ограниченных контекстов `GLOSSARY.md` и решений `docs/adr/0001`–`0009`; удалены устаревшие планы эпохи legacy DSH (#81) — последние версии сохранены в истории: [docs/new-plan.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/new-plan.md) и [docs/dsh-spike.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/dsh-spike.md).
 - CI (#90): удалены дубли `lint-wasm`/`lint-ts` и лишние npm-скрипты; `pre-commit` переведён на офлайн `just lint-fast`.
 - CI (#89): добавлен `Swatinem/rust-cache`, снят `CARGO_BUILD_JOBS=1`, объединён `cargo test` и убран второй запуск `cargo clippy`.
 - Legacy REST-демон больше не отвечает браузерам чужих сайтов (ADR 0001, до удаления REST в #73): убран permissive CORS, запрос с не-loopback `Host` получает `403 forbidden_host`, POST без `Content-Type: application/json` получает `415 json_body_required` до запуска обработчика, а `runlark daemon --host` принимает только `127.0.0.1`/другой loopback IP, `::1` или `localhost` и иначе завершается ошибкой до создания каталога данных. Клиент доски DSH-плагина отправляет `{}` в POST без тела.
