@@ -1,0 +1,67 @@
+name: Dogfooding incident
+description: Record an incident observed during the #42 dogfooding week.
+title: "Dogfooding: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every incident during the #42 dogfooding streak gets its own issue on the same day and links back to #42. Never paste tokens, cookies, `auth.json`, keyring contents, private prompts or full transcripts. Security-relevant incidents state the defect class, evidence and expected behaviour — never a step-by-step exploit.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Observed behaviour, in `GLOSSARY.md` terms.
+    validations:
+      required: true
+  - type: textarea
+    id: what-was-expected
+    attributes:
+      label: What was expected
+      description: The `GLOSSARY.md` entry, ADR or `req-*` ID it contradicts.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Time (UTC), Runlark commit (`runlark --version` from #95 or `git rev-parse HEAD`), Harness and version; Task ID, Run ID, Command ID; last state shown by the CLI (redacted JSON excerpt); link to #42.
+      placeholder: |
+        - Time (UTC), Runlark commit, harness and version:
+        - Task ID, run ID, command ID:
+        - Last state shown by the CLI (redacted JSON excerpt):
+        - Tracker: #42
+    validations:
+      required: true
+  - type: textarea
+    id: recovery-performed
+    attributes:
+      label: Recovery performed
+      description: "State one of: `none` | `daemon restart` | `harness restart` | `manual SQLite/worktree fix` (describe)."
+      placeholder: none | daemon restart | harness restart | manual SQLite/worktree fix (describe)
+    validations:
+      required: true
+  - type: dropdown
+    id: counter-effect
+    attributes:
+      label: Counter effect
+      description: Any manual SQLite/worktree/data-dir/harness-state recovery resets both #42 streak counters to 0.
+      options:
+        - none
+        - day and task counters reset to 0
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Redacted excerpts only (no tokens, cookies, `auth.json`, keyring contents, private prompts or full transcripts).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Steps to reproduce, if known.
+    validations:
+      required: false
