@@ -26,7 +26,7 @@ pub fn build_v5_populated_db(db_path: &Path) {
             .unwrap_or_else(|e| panic!("apply v{version} SQL: {e}"));
         conn.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
-            rusqlite::params![version, 1_700_000_000_000_i64 + version],
+            (version, 1_700_000_000_000_i64 + version),
         )
         .expect("record legacy v1..v5 migration");
     }

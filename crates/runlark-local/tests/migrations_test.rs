@@ -88,7 +88,7 @@ fn test_refuses_schema_from_newer_build_without_writing_any_bytes() {
         initialize_schema(&conn).expect("init current schema");
         conn.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, 1700000099000)",
-            rusqlite::params![newer_version],
+            [newer_version],
         )
         .expect("insert newer version");
     }
@@ -173,7 +173,7 @@ fn test_refuses_out_of_order_migrations_without_writing() {
         conn.execute_batch(list_1_to_7[6].1).expect("exec v7 sql");
         conn.execute(
             "INSERT INTO schema_migrations (version, applied_at, checksum) VALUES (7, 1700000099000, ?1)",
-            rusqlite::params![v7_checksum],
+            [&v7_checksum],
         )
         .expect("record v7 without v6");
     }
@@ -511,7 +511,7 @@ fn test_upgrade_populated_v4_solo_db_to_v5_preserves_data_and_permissions() {
         conn.execute_batch(sql).expect("apply v1..v4 migration");
         conn.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, 100)",
-            rusqlite::params![ver],
+            [ver],
         )
         .expect("record migration");
     }

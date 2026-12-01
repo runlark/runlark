@@ -96,9 +96,25 @@ where
     Ok(result)
 }
 
-/// Opens a backup `SQLite` file read-only (creating no WAL/SHM sidecars) and runs
-/// `PRAGMA integrity_check;`.
-pub(crate) fn verify_backup_integrity(path: &Path) -> Result<(), StorageError> {
+/// Opens a `VACUUM INTO` rollback-journal backup read-only (creating no WAL/SHM sidecars),
+/// rejects zero-byte files, verifies `PRAGMA integrity_check == "ok"`, and confirms
+/// `schema_migrations` ends at `expected_max_version`.
+pub(crate) fn verify_backup_integrity(
+    path: &Path,
+    expected_max_version: i64,
+) -> Result<(), StorageError> {
+    let size = std::fs::metadata(path)
+        .map_err(|err| StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: err.to_string(),
+        })?
+        .len();
+    if size == 0 {
+        return Err(StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: "backup file is empty (0 bytes)".to_string(),
+        });
+    }
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -120,12 +136,62 @@ pub(crate) fn verify_backup_integrity(path: &Path) -> Result<(), StorageError> {
             path: path.to_path_buf(),
             reason: err.to_string(),
         })?;
-    if rows.len() == 1 && rows[0] == "ok" {
-        Ok(())
-    } else {
-        Err(StorageError::BackupFailed {
+    if rows.len() != 1 || rows[0] != "ok" {
+        return Err(StorageError::BackupFailed {
             path: path.to_path_buf(),
             reason: format!("PRAGMA integrity_check failed: {}", rows.join("; ")),
+        });
+    }
+    let recorded_max: Option<i64> = conn
+        .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+            row.get(0)
         })
+        .map_err(|err| StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: err.to_string(),
+        })?;
+    if recorded_max != Some(expected_max_version) {
+        return Err(StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: format!(
+                "backup schema_migrations max version {recorded_max:?} != expected {expected_max_version}"
+            ),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{open_sqlite, verify_backup_integrity};
+    use crate::error::StorageError;
+    use std::fs;
+    use tempfile::TempDir;
+
+    #[test]
+    fn verify_backup_integrity_rejects_empty_file_and_wrong_schema_version() {
+        let tmp = TempDir::new().expect("tempdir");
+        let empty_path = tmp.path().join("zero.db");
+        fs::write(&empty_path, b"").expect("write 0-byte file");
+        assert!(matches!(
+            verify_backup_integrity(&empty_path, 5),
+            Err(StorageError::BackupFailed { .. })
+        ));
+
+        let wrong_ver_path = tmp.path().join("wrong_ver.db");
+        {
+            let conn = open_sqlite(&wrong_ver_path).expect("open db");
+            conn.execute_batch(concat!(
+                "CREATE TABLE schema_migrations (",
+                "version INTEGER PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL);",
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (4, 100);"
+            ))
+            .expect("seed v4");
+        }
+        assert!(matches!(
+            verify_backup_integrity(&wrong_ver_path, 5),
+            Err(StorageError::BackupFailed { .. })
+        ));
+        verify_backup_integrity(&wrong_ver_path, 4).expect("matching max version must pass");
     }
 }

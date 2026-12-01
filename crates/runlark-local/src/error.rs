@@ -77,7 +77,7 @@ pub enum StorageError {
     SchemaMigrationChanged { version: i64 },
 
     #[error(
-        "schema migrations out of order: missing {missing:?} before applied version {applied_after}"
+        "schema migrations out of order: missing {missing:?} before applied version {applied_after}; run a matching build or restore a backup"
     )]
     SchemaMigrationsOutOfOrder {
         missing: Vec<i64>,

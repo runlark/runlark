@@ -1,11 +1,14 @@
 use crate::connection::{to_sql_i64, verify_backup_integrity};
 use crate::enum_codec::sha256_hex;
 use crate::error::StorageError;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Number of pre-migration `runlark-v*-to-v*-*.db` snapshots retained in `<data_dir>/backups/`
+/// after a pending migration completes; older automatic snapshots are removed while manual files
+/// in `backups/` are left untouched.
 const MAX_PRE_MIGRATION_BACKUPS: usize = 3;
 
 /// Embedded `SQLite` schema migrations in strict ascending version order.
@@ -208,7 +211,7 @@ fn apply_validated_migrations(
                 let checksum = sha256_hex(sql.as_bytes());
                 tx.execute(
                     "UPDATE schema_migrations SET checksum = ?1 WHERE version = ?2",
-                    params![checksum, version],
+                    (&checksum, version),
                 )?;
             }
         }
@@ -222,7 +225,7 @@ fn apply_validated_migrations(
         tx.execute_batch(sql)?;
         tx.execute(
             "INSERT INTO schema_migrations (version, applied_at, checksum) VALUES (?1, ?2, ?3)",
-            params![version, now, checksum],
+            (version, now, &checksum),
         )?;
         tx.commit()?;
     }
@@ -300,7 +303,12 @@ fn write_pre_migration_backup(
     if let Some(prev) = max_existing_ts
         && ts <= prev
     {
-        ts = prev.saturating_add(1);
+        ts = prev
+            .checked_add(1)
+            .ok_or_else(|| StorageError::BackupFailed {
+                path: backups_dir.clone(),
+                reason: "backup timestamp overflowed u64::MAX".to_string(),
+            })?;
     }
 
     let backup_path = loop {
@@ -309,7 +317,12 @@ fn write_pre_migration_backup(
         if !candidate.exists() {
             break candidate;
         }
-        ts = ts.saturating_add(1);
+        ts = ts
+            .checked_add(1)
+            .ok_or_else(|| StorageError::BackupFailed {
+                path: backups_dir.clone(),
+                reason: "backup timestamp overflowed u64::MAX".to_string(),
+            })?;
     };
 
     let backup_str = backup_path
@@ -319,7 +332,7 @@ fn write_pre_migration_backup(
             reason: "backup path is not valid UTF-8".to_string(),
         })?;
 
-    if let Err(err) = conn.execute("VACUUM INTO ?1", params![backup_str]) {
+    if let Err(err) = conn.execute("VACUUM INTO ?1", [backup_str]) {
         let _ = fs::remove_file(&backup_path);
         return Err(StorageError::BackupFailed {
             path: backup_path,
@@ -339,7 +352,7 @@ fn write_pre_migration_backup(
         }
     }
 
-    if let Err(err) = verify_backup_integrity(&backup_path) {
+    if let Err(err) = verify_backup_integrity(&backup_path, from_version) {
         let _ = fs::remove_file(&backup_path);
         return Err(err);
     }

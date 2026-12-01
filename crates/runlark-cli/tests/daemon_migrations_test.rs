@@ -152,6 +152,13 @@ async fn daemon_exits_nonzero_when_backups_dir_unwritable_and_leaves_migrations_
         vec![1, 2, 3, 4],
         "schema_migrations must remain unchanged when backup fails"
     );
+
+    // Also verify non-directory obstruction (fails identically even when running as UID 0 root).
+    fs::remove_dir_all(&backups_dir).expect("remove backups dir");
+    fs::write(&backups_dir, "not a directory\n").expect("obstruct backups path with regular file");
+    let (status_file, combined_file) = run_daemon_expecting_exit(&data_dir).await;
+    assert!(!status_file.success());
+    assert!(combined_file.contains(&backups_dir.display().to_string()));
 }
 
 #[tokio::test]
@@ -180,7 +187,10 @@ async fn daemon_writes_no_backup_on_fresh_start_or_restart_at_max_version() {
             .spawn()
             .expect("spawn runlark daemon");
 
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_millis(500))
+            .build()
+            .expect("build http client");
         let health_url = format!("http://127.0.0.1:{port}/health");
         let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
         loop {
