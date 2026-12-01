@@ -4,7 +4,7 @@ use runlark_domain::{
 };
 use runlark_local::{
     CommandStore, Connection, EventStore, PersistOutcome, SessionStore, StorageError,
-    initialize_schema, open_in_memory, open_sqlite,
+    configure_connection, initialize_schema, open_in_memory, open_sqlite,
 };
 use tempfile::TempDir;
 
@@ -323,18 +323,32 @@ fn test_connection_pragmas_durable_commits() {
         );
     }
 
-    // 3. In-memory database
+    // 3. In-memory database (and explicit override from synchronous = OFF)
     {
         let conn = open_in_memory().expect("open in-memory db");
-        let (synchronous, _journal_mode, foreign_keys, busy_timeout) = read_pragmas(&conn);
+        let (synchronous, journal_mode, foreign_keys, busy_timeout) = read_pragmas(&conn);
         assert_eq!(
             synchronous, 2,
             "in-memory db must use synchronous = FULL (2)"
+        );
+        assert_eq!(
+            journal_mode, "memory",
+            "in-memory db retains memory journal mode"
         );
         assert_eq!(foreign_keys, 1, "in-memory db must enable foreign_keys");
         assert_eq!(
             busy_timeout, 5000,
             "in-memory db must set busy_timeout = 5000"
+        );
+
+        conn.execute_batch("PRAGMA synchronous = OFF;")
+            .expect("lower synchronous to OFF");
+        assert_eq!(read_pragmas(&conn).0, 0);
+        configure_connection(&conn).expect("re-apply configure_connection");
+        assert_eq!(
+            read_pragmas(&conn).0,
+            2,
+            "configure_connection must actively set synchronous = FULL (2), not rely on SQLite defaults"
         );
     }
 }
