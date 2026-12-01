@@ -177,32 +177,38 @@ test("an annotated tag cannot publish an invalid commit", (t) => {
     assert.notEqual(run(remote, "rev-parse", "--verify", "refs/tags/v0.1.0").status, 0);
 });
 
-const justDryRun = (...args) => {
-    const dir = mkdtempSync(join(tmpdir(), "runlark-mise-"));
+const dryRunLines = (t, recipe) => {
+    const dir = mkdtempSync(join(tmpdir(), "runlark-just-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, "empty-global.toml"), "");
+    const justBin = execFileSync("mise", ["which", "just"], {
+        cwd: root,
+        env: {
+            ...process.env,
+            MISE_CONFIG_FILE: join(dir, "empty-global.toml"),
+            MISE_TRUSTED_CONFIG_PATHS: root,
+        },
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    const result = spawnSync(justBin, ["--dry-run", recipe], {
+        cwd: root,
+        encoding: "utf8",
+    });
 
-    try {
-        writeFileSync(join(dir, "empty-global.toml"), "");
-        const result = spawnSync("mise", ["exec", "--", "just", "--dry-run", ...args], {
-            cwd: root,
-            env: {
-                ...process.env,
-                MISE_CONFIG_FILE: join(dir, "empty-global.toml"),
-                MISE_QUIET: "1",
-                MISE_TRUSTED_CONFIG_PATHS: root,
-            },
-            encoding: "utf8",
-        });
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stderr
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
 
-        assert.equal(result.status, 0, result.stderr);
-        return result.stderr.trim().split("\n").filter(Boolean);
-    } finally {
-        rmSync(dir, { recursive: true, force: true });
-    }
+    assert.ok(lines.length > 0, `expected ${recipe} dry-run to emit commands`);
+    return lines;
 };
 
 test("check + ci-check invoke cargo clippy once and test invokes cargo test once", (t) => {
-    const checkLines = justDryRun("check");
-    const testLines = justDryRun("test");
+    const checkLines = dryRunLines(t, "check");
+    const testLines = dryRunLines(t, "test");
     const { local } = fixture(t);
     const bin = join(local, "bin");
     const cargoLog = join(local, "cargo-calls.log");
@@ -267,5 +273,96 @@ test("check + ci-check invoke cargo clippy once and test invokes cargo test once
         JSON.parse(readFileSync(join(local, ".reports/outcomes.json"), "utf8")).commands[0]
             .exit_code,
         7,
+    );
+});
+
+test("pre-commit runs just lint-fast and blocks commits when lint-fast fails", (t) => {
+    const { local, install } = fixture(t);
+
+    install();
+    copyFileSync(join(root, ".githooks/pre-commit"), join(local, ".githooks/pre-commit"));
+    chmodSync(join(local, ".githooks/pre-commit"), 0o755);
+    writeFileSync(
+        join(local, "justfile"),
+        [
+            "lint-fast:",
+            "    @test -f lint-fast-passed",
+            "",
+            "lint:",
+            '    @echo "pre-commit must run lint-fast, not full lint" >&2',
+            "    @exit 1",
+            "",
+            "check:",
+            "    @exit 1",
+            "",
+        ].join("\n"),
+    );
+
+    const before = git(local, "rev-parse", "HEAD");
+    const failed = run(local, "commit", "--quiet", "--allow-empty", "-m", "chore: gate check");
+
+    assert.notEqual(failed.status, 0);
+    assert.equal(git(local, "rev-parse", "HEAD"), before);
+
+    writeFileSync(join(local, "lint-fast-passed"), "passed\n");
+    const passed = run(local, "commit", "--quiet", "--allow-empty", "-m", "chore: gate check");
+
+    assert.equal(passed.status, 0, passed.stderr);
+    assert.notEqual(git(local, "rev-parse", "HEAD"), before);
+});
+
+test("lint-fast dry-run excludes slow, build, and network commands", (t) => {
+    const lines = dryRunLines(t, "lint-fast");
+    const forbidden = [
+        ["cargo clippy", /(?:^|[|;&\s])cargo\s+clippy(?:\s|$)/],
+        ["cargo test", /(?:^|[|;&\s])cargo\s+test(?:\s|$)/],
+        ["cargo deny", /(?:^|[|;&\s])cargo\s+deny(?:\s|$)/],
+        ["npm audit", /(?:^|[|;&\s])npm\s+audit(?:\s|$)/],
+        ["npm run audit", /(?:^|[|;&\s])npm\s+run\s+audit(?:\s|$)/],
+        ["easement", /(?:^|[|;&\s])easement(?:\s|$)/],
+    ];
+
+    for (const line of lines) {
+        for (const [label, pattern] of forbidden) {
+            assert.doesNotMatch(line, pattern, `lint-fast must not run "${label}", found: ${line}`);
+        }
+        if (/(?:^|[|;&\s])lychee(?:\s|$)/.test(line)) {
+            assert.match(line, /--offline/, `lychee in lint-fast must pass --offline: ${line}`);
+        }
+        if (/(?:^|[|;&\s])zizmor(?:\s|$)/.test(line)) {
+            assert.match(line, /--offline/, `zizmor in lint-fast must pass --offline: ${line}`);
+        }
+    }
+
+    assert.ok(lines.some((line) => /(?:^|[|;&\s])lychee(?:\s|$)/.test(line)));
+    assert.ok(lines.some((line) => /(?:^|[|;&\s])zizmor(?:\s|$)/.test(line)));
+    assert.ok(lines.includes("cargo fmt --all --check"));
+    assert.ok(lines.includes("gitleaks dir . --redact --no-banner"));
+});
+
+test("just check dry-run executes each gate command at most once", (t) => {
+    const lines = dryRunLines(t, "check");
+    const counts = new Map();
+
+    for (const line of lines) {
+        counts.set(line, (counts.get(line) ?? 0) + 1);
+    }
+
+    const duplicates = [...counts.entries()].filter(([, count]) => count > 1);
+
+    assert.deepEqual(duplicates, []);
+    assert.ok(
+        !lines.some((line) => line === "cargo test -p runlark-wasm"),
+        "check must not run standalone runlark-wasm test build alongside workspace tests",
+    );
+    assert.ok(
+        !lines.some((line) => line.includes("npx tsc")),
+        "check must not run standalone npx tsc alongside lint-ui",
+    );
+    assert.ok(lines.includes("npm run lint:ui"));
+    assert.ok(
+        lines.includes(
+            "node scripts/with-test-postgres.mjs cargo test --workspace --all-targets --all-features",
+        ),
     );
 });

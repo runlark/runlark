@@ -7,15 +7,17 @@
 
 `mise exec -- just check` — общий локальный, pre-push и CI gate:
 
+- `lint-fast`: быстрые офлайн-проверки pre-commit (`lint-scope`, `lint-size`,
+  `cargo fmt --all --check`, `lint-files`, `lint-skills`, redacted Gitleaks).
 - `lint-scope`: продуктовые исходники запрещены до интеграции их настоящих гейтов.
 - `lint-size`: существующий проверенный индексный лимит 20 000 байт; legacy baseline не перенесён.
-- `lint-files`: Oxfmt, Markdown, TOML, EditorConfig, shell, actions, workflow security, typos,
-  just formatting и offline local links/fragments.
+- `lint-files`: Oxfmt, Markdown, TOML, EditorConfig, shell, actions, offline workflow security,
+  typos, just formatting и offline local links/fragments.
 - `lint-skills`: синтаксис сохранённых launchers и browser scripts.
-- `security`: npm audit (low и выше), redacted Gitleaks.
+- `security`: npm audit (low и выше).
 - `test`: настоящие behavioral regressions file-limit и source-admission на временных Git repo.
 
-Pre-commit запускает `just lint`; commit-msg требует Conventional Commits.
+Pre-commit запускает офлайн-гейт `just lint-fast`; commit-msg требует Conventional Commits.
 Pre-push очищает exported Git environment, проверяет сообщения всех новых отправляемых коммитов
 по каждому ref и запускает полный `just check`. Существующая опубликованная история исключается
 по remote-tracking refs и прежним remote OID; перед новой веткой требуется fetch.
