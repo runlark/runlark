@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SQLite (#65): каждое локальное соединение открывается с `PRAGMA synchronous = FULL`, чтобы записанные намерения (intents) переживали сбой ОС или потерю питания до запуска внешних эффектов.
 - CI (#90): удалены дубли `lint-wasm`/`lint-ts` и лишние npm-скрипты; `pre-commit` переведён на офлайн `just lint-fast`.
 - CI (#89): добавлен `Swatinem/rust-cache`, снят `CARGO_BUILD_JOBS=1`, объединён `cargo test` и убран второй запуск `cargo clippy`.
 - Legacy REST-демон больше не отвечает браузерам чужих сайтов (ADR 0001, до удаления REST в #73): убран permissive CORS, запрос с не-loopback `Host` получает `403 forbidden_host`, POST без `Content-Type: application/json` получает `415 json_body_required` до запуска обработчика, а `runlark daemon --host` принимает только `127.0.0.1`/другой loopback IP, `::1` или `localhost` и иначе завершается ошибкой до создания каталога данных. Клиент доски DSH-плагина отправляет `{}` в POST без тела.

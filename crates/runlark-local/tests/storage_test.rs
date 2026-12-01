@@ -3,9 +3,10 @@ use runlark_domain::{
     SessionCommand, SessionId, SessionStatus, TaskId, Timestamp,
 };
 use runlark_local::{
-    CommandStore, EventStore, PersistOutcome, SessionStore, StorageError, initialize_schema,
-    open_in_memory,
+    CommandStore, Connection, EventStore, PersistOutcome, SessionStore, StorageError,
+    initialize_schema, open_in_memory, open_sqlite,
 };
+use tempfile::TempDir;
 
 #[test]
 fn test_persist_intent_idempotency_and_conflict() {
@@ -263,4 +264,77 @@ fn test_event_store_includes_seq_zero_on_full_replay() {
     let after_one =
         EventStore::get_events(&conn, &run.id, Some(EventSeq(1))).expect("get after seq 1");
     assert_eq!(after_one.len(), 0);
+}
+
+fn read_pragmas(conn: &Connection) -> (i64, String, i64, i64) {
+    let synchronous: i64 = conn
+        .query_row("PRAGMA synchronous;", [], |row| row.get(0))
+        .expect("read PRAGMA synchronous");
+    let journal_mode: String = conn
+        .query_row("PRAGMA journal_mode;", [], |row| row.get(0))
+        .expect("read PRAGMA journal_mode");
+    let foreign_keys: i64 = conn
+        .query_row("PRAGMA foreign_keys;", [], |row| row.get(0))
+        .expect("read PRAGMA foreign_keys");
+    let busy_timeout: i64 = conn
+        .query_row("PRAGMA busy_timeout;", [], |row| row.get(0))
+        .expect("read PRAGMA busy_timeout");
+    (synchronous, journal_mode, foreign_keys, busy_timeout)
+}
+
+#[test]
+fn test_connection_pragmas_durable_commits() {
+    let tmp = TempDir::new().expect("create temp dir");
+    let db_path = tmp.path().join("pragmas.db");
+
+    // 1. Fresh file database
+    {
+        let conn = open_sqlite(&db_path).expect("open new file db");
+        let (synchronous, journal_mode, foreign_keys, busy_timeout) = read_pragmas(&conn);
+        assert_eq!(
+            synchronous, 2,
+            "new file db must use synchronous = FULL (2)"
+        );
+        assert_eq!(journal_mode, "wal", "new file db must use WAL journal mode");
+        assert_eq!(foreign_keys, 1, "new file db must enable foreign_keys");
+        assert_eq!(
+            busy_timeout, 5000,
+            "new file db must set busy_timeout = 5000"
+        );
+        initialize_schema(&conn).expect("init schema before reopen");
+    }
+
+    // 2. Reopened file database
+    {
+        let conn = open_sqlite(&db_path).expect("reopen existing file db");
+        let (synchronous, journal_mode, foreign_keys, busy_timeout) = read_pragmas(&conn);
+        assert_eq!(
+            synchronous, 2,
+            "reopened file db must use synchronous = FULL (2)"
+        );
+        assert_eq!(
+            journal_mode, "wal",
+            "reopened file db must preserve WAL journal mode"
+        );
+        assert_eq!(foreign_keys, 1, "reopened file db must enable foreign_keys");
+        assert_eq!(
+            busy_timeout, 5000,
+            "reopened file db must set busy_timeout = 5000"
+        );
+    }
+
+    // 3. In-memory database
+    {
+        let conn = open_in_memory().expect("open in-memory db");
+        let (synchronous, _journal_mode, foreign_keys, busy_timeout) = read_pragmas(&conn);
+        assert_eq!(
+            synchronous, 2,
+            "in-memory db must use synchronous = FULL (2)"
+        );
+        assert_eq!(foreign_keys, 1, "in-memory db must enable foreign_keys");
+        assert_eq!(
+            busy_timeout, 5000,
+            "in-memory db must set busy_timeout = 5000"
+        );
+    }
 }
