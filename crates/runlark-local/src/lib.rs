@@ -49,7 +49,9 @@ pub use run_queries::{
 };
 pub use runner_buffer_store::{BufferedRunnerReport, RunnerBufferStore};
 pub use rusqlite::Connection;
-pub use schema::initialize_schema;
+pub use schema::{
+    MIGRATIONS, apply_migrations, initialize_schema, migrate_data_dir, migrate_data_dir_with_list,
+};
 pub use session_store::SessionStore;
 pub use sync_outbox::{SyncOutboxEntry, SyncOutboxStatus, SyncOutboxStore, SyncedCasStore};
 pub use sync_store::{ProjectSyncBinding, PromotionBundle, SyncStore, TeamWorkspaceRecord};

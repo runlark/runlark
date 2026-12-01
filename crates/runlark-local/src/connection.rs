@@ -1,5 +1,5 @@
 use crate::error::StorageError;
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use std::path::Path;
 
 /// Converts an unsigned integer to `SQLite` `i64`, rejecting values above `i64::MAX`.
@@ -94,4 +94,38 @@ where
     let result = f(&tx)?;
     tx.commit().map_err(StorageError::from)?;
     Ok(result)
+}
+
+/// Opens a backup `SQLite` file read-only (creating no WAL/SHM sidecars) and runs
+/// `PRAGMA integrity_check;`.
+pub(crate) fn verify_backup_integrity(path: &Path) -> Result<(), StorageError> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|err| StorageError::BackupFailed {
+        path: path.to_path_buf(),
+        reason: err.to_string(),
+    })?;
+    let mut stmt =
+        conn.prepare("PRAGMA integrity_check;")
+            .map_err(|err| StorageError::BackupFailed {
+                path: path.to_path_buf(),
+                reason: err.to_string(),
+            })?;
+    let rows: Vec<String> = stmt
+        .query_map([], |row| row.get(0))
+        .and_then(Iterator::collect)
+        .map_err(|err| StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: err.to_string(),
+        })?;
+    if rows.len() == 1 && rows[0] == "ok" {
+        Ok(())
+    } else {
+        Err(StorageError::BackupFailed {
+            path: path.to_path_buf(),
+            reason: format!("PRAGMA integrity_check failed: {}", rows.join("; ")),
+        })
+    }
 }
