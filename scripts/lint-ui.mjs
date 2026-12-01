@@ -114,6 +114,14 @@ function checkTypeScript() {
         "TypeScript check (oxlint.config.ts)",
     );
 
+    if (existsSync(join(REPO_ROOT, "crates/runlark-protocol/schema/ts/tsconfig.json"))) {
+        runChecked(
+            tsc,
+            ["-p", "crates/runlark-protocol/schema/ts/tsconfig.json", "--noEmit"],
+            "TypeScript check (crates/runlark-protocol/schema/ts)",
+        );
+    }
+
     const webUiConfig = JSON.parse(readFileSync(join(REPO_ROOT, "web/tsconfig.ui.json"), "utf8"));
     if (webUiConfig?.compilerOptions?.strict !== true) {
         throw new Error("web/tsconfig.ui.json must enforce compilerOptions.strict = true");

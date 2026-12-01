@@ -1,0 +1,22 @@
+{
+  "protocolVersion": 1,
+  "supportedVersions": [
+    1
+  ],
+  "methods": [
+    {
+      "method": "initialize",
+      "direction": "clientRequest",
+      "paramsType": "InitializeParams",
+      "resultType": "InitializeResult",
+      "experimental": false
+    },
+    {
+      "method": "initialized",
+      "direction": "clientNotification",
+      "paramsType": "InitializedParams",
+      "resultType": null,
+      "experimental": false
+    }
+  ]
+}

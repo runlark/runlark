@@ -22,6 +22,7 @@ Bootstrap содержит документацию и инструменты п
 ```text
 crates/runlark-domain/    pure types, commands, transitions
 crates/runlark-local/     SQLite writer, journal/outbox, recovery
+crates/runlark-protocol/  JSON-RPC 2.0 v1 DTOs, handshake, method registry, schema export
 crates/runlark-cli/       CLI and local daemon composition
 crates/runlark-wasm/      versioned WIT host and package validation
 crates/runlark-server/    optional collaboration, after solo alpha
@@ -29,6 +30,8 @@ packages/dsh-plugin/     host bridge, tools, managed DSH profile
 web/                    reusable React UI and FEOD modules mounted through DSH
 wit/                    versioned plugin contracts
 ```
+
+Контракт клиентского протокола описан в [docs/protocol.md](protocol.md) и [ADR 0005](adr/0005-cli-and-json-rpc-server.md); `runlark-protocol` не зависит от остальных крейтов рабочего пространства.
 
 Domain не зависит от storage/runtime/I/O. Local writer атомарно сохраняет переход, журнал и outbox;
 внешние effects выполняются после commit. CLI, UI и chat tools используют одну command layer.

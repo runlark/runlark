@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommandReceipt",
+  "description": "Receipt returned by every mutating protocol method.",
+  "type": "object",
+  "properties": {
+    "commandId": {
+      "$ref": "#/$defs/CommandId"
+    },
+    "replayed": {
+      "type": "boolean"
+    },
+    "revision": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "commandId",
+    "replayed"
+  ],
+  "$defs": {
+    "CommandId": {
+      "description": "Client-generated idempotency identifier for mutating commands.",
+      "type": "string"
+    }
+  }
+}

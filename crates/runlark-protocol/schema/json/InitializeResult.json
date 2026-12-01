@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InitializeResult",
+  "description": "Result of a successful `initialize` handshake request.",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "serverInfo": {
+      "$ref": "#/$defs/ServerInfo"
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "serverInfo"
+  ],
+  "$defs": {
+    "ServerInfo": {
+      "description": "Server identity returned by `initialize`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    }
+  }
+}

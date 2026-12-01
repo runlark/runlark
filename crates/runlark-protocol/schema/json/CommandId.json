@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommandId",
+  "description": "Client-generated idempotency identifier for mutating commands.",
+  "type": "string"
+}

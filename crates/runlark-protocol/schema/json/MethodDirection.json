@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MethodDirection",
+  "description": "Direction of a JSON-RPC 2.0 message on the connection.",
+  "type": "string",
+  "enum": [
+    "clientRequest",
+    "clientNotification",
+    "serverRequest",
+    "serverNotification"
+  ]
+}

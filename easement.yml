@@ -19,6 +19,10 @@ components:
     in: crates/runlark-local/**
     because: "SQLite persistence, transactional command outbox and restart reconciliation"
 
+  runlark-protocol:
+    in: crates/runlark-protocol/**
+    because: "JSON-RPC 2.0 wire protocol DTOs, handshake state machine, method registry and schema generator; depends on no workspace crate"
+
   runlark-cli:
     in: crates/runlark-cli/**
     because: "CLI interface and local daemon process, managing session lifecycle and IPC/HTTP endpoints"
@@ -142,10 +146,24 @@ rules:
         because: "Collaboration server uses PostgreSQL, never local SQLite"
     because: "Collaboration server depends only on pure domain contracts and PostgreSQL"
 
+  runlark-protocol:
+    may_depend_on: []
+    forbid_external:
+      - name: tokio
+        because: "Protocol contracts and handshake state machine are pure; transport lives in runlark-cli"
+      - name: rusqlite
+        because: "Protocol contracts have no storage dependencies; SQLite lives in runlark-local"
+      - name: reqwest
+        because: "Protocol contracts have no HTTP client dependencies"
+      - name: axum
+        because: "Protocol contracts are transport-independent DTOs, not HTTP routers"
+    because: "Protocol is the standalone published JSON-RPC 2.0 contract; convert domain types at the daemon boundary"
+
   runlark-cli:
     may_depend_on:
+      - runlark-protocol
       - runlark-wasm
-    because: "CLI and daemon may invoke runlark-wasm in addition to lower workspace layers"
+    because: "CLI and daemon may invoke runlark-protocol and runlark-wasm in addition to lower workspace layers"
 
   runlark-wasm:
     may_depend_on:
@@ -281,6 +299,24 @@ examples:
   - from: crates/runlark-cli/src/lib.rs
     to: crates/runlark-wasm/src/lib.rs
     expect: allowed
+  - from: crates/runlark-cli/src/lib.rs
+    to: crates/runlark-protocol/src/lib.rs
+    expect: allowed
+  - from: crates/runlark-protocol/src/lib.rs
+    to: crates/runlark-domain/src/lib.rs
+    expect: rejected
+  - from: crates/runlark-protocol/src/lib.rs
+    to: crates/runlark-local/src/lib.rs
+    expect: rejected
+  - from: crates/runlark-protocol/src/lib.rs
+    to: crates/runlark-cli/src/lib.rs
+    expect: rejected
+  - from: crates/runlark-domain/src/lib.rs
+    to: crates/runlark-protocol/src/lib.rs
+    expect: rejected
+  - from: crates/runlark-local/src/lib.rs
+    to: crates/runlark-protocol/src/lib.rs
+    expect: rejected
   - from: crates/runlark-wasm/src/lib.rs
     to: crates/runlark-domain/src/lib.rs
     expect: allowed

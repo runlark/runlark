@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RequestId",
+  "description": "JSON-RPC 2.0 request correlation identifier (integer or string).",
+  "anyOf": [
+    {
+      "type": "integer",
+      "format": "int64"
+    },
+    {
+      "type": "string"
+    }
+  ]
+}

@@ -17,6 +17,7 @@
     "crates/runlark-worker/tests/histories/",
     "crates/runlark-domain/tests/run_engine/corpus/",
     "api/generated/",
+    "crates/runlark-protocol/schema/",
     "web/dist/",
     "web/.generated/",
     "web/.impeccable/hook.cache.json",
