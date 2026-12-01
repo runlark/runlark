@@ -71,6 +71,26 @@ async fn daemon_exits_nonzero_on_newer_schema_naming_both_versions_and_keeps_sha
 }
 
 #[cfg(unix)]
+fn is_effective_root() -> bool {
+    std::process::Command::new("id")
+        .arg("-u")
+        .output()
+        .is_ok_and(|out| out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "0")
+}
+
+#[cfg(unix)]
+fn applied_versions(db_path: &Path) -> Vec<i64> {
+    let conn = open_sqlite(db_path).expect("reopen db");
+    let mut stmt = conn
+        .prepare("SELECT version FROM schema_migrations ORDER BY version ASC")
+        .expect("query schema_migrations");
+    stmt.query_map([], |row| row.get(0))
+        .expect("map versions")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("collect versions")
+}
+
+#[cfg(unix)]
 #[tokio::test]
 async fn daemon_exits_nonzero_when_backups_dir_unwritable_and_leaves_migrations_unchanged() {
     use std::os::unix::fs::PermissionsExt;
@@ -100,65 +120,63 @@ async fn daemon_exits_nonzero_when_backups_dir_unwritable_and_leaves_migrations_
         }
     }
 
-    fs::set_permissions(&backups_dir, fs::Permissions::from_mode(0o500))
-        .expect("make backups_dir 0500 unwritable");
+    if !is_effective_root() {
+        fs::set_permissions(&backups_dir, fs::Permissions::from_mode(0o500))
+            .expect("make backups_dir 0500 unwritable");
 
-    let run_result = tokio::time::timeout(Duration::from_secs(5), async {
-        tokio::process::Command::new(env!("CARGO_BIN_EXE_runlark"))
-            .args(["daemon", "--host", "127.0.0.1", "--port", "0", "--data-dir"])
-            .arg(&data_dir)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .expect("spawn runlark daemon")
-            .wait_with_output()
-            .await
-            .expect("wait runlark daemon")
-    })
-    .await;
+        let run_result = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::process::Command::new(env!("CARGO_BIN_EXE_runlark"))
+                .args(["daemon", "--host", "127.0.0.1", "--port", "0", "--data-dir"])
+                .arg(&data_dir)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .expect("spawn runlark daemon")
+                .wait_with_output()
+                .await
+                .expect("wait runlark daemon")
+        })
+        .await;
 
-    // Always restore writable permissions before any assertion panic so TempDir cleanup succeeds.
-    fs::set_permissions(&backups_dir, fs::Permissions::from_mode(0o700))
-        .expect("restore backups_dir 0700");
+        // Restore writable permissions before any assertion panic so TempDir cleanup succeeds.
+        fs::set_permissions(&backups_dir, fs::Permissions::from_mode(0o700))
+            .expect("restore backups_dir 0700");
 
-    let out = run_result.expect("daemon kept running instead of exiting non-zero on backup error");
-    assert!(
-        !out.status.success(),
-        "daemon must exit non-zero when pre-migration backup fails"
-    );
-    let combined = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(
-        combined.contains(&backups_dir.display().to_string()),
-        "daemon error must name backup path ({}), got: {combined}",
-        backups_dir.display()
-    );
+        let out =
+            run_result.expect("daemon kept running instead of exiting non-zero on backup error");
+        assert!(
+            !out.status.success(),
+            "daemon must exit non-zero when pre-migration backup fails"
+        );
+        let combined = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            combined.contains(&backups_dir.display().to_string()),
+            "daemon error must name backup path ({}), got: {combined}",
+            backups_dir.display()
+        );
+        assert_eq!(
+            applied_versions(&db_path),
+            vec![1, 2, 3, 4],
+            "schema_migrations must remain unchanged when chmod 0500 blocks backup"
+        );
+    }
 
-    let conn = open_sqlite(&db_path).expect("reopen db");
-    let mut stmt = conn
-        .prepare("SELECT version FROM schema_migrations ORDER BY version ASC")
-        .expect("query schema_migrations");
-    let versions: Vec<i64> = stmt
-        .query_map([], |row| row.get(0))
-        .expect("map versions")
-        .collect::<Result<Vec<_>, _>>()
-        .expect("collect versions");
-    assert_eq!(
-        versions,
-        vec![1, 2, 3, 4],
-        "schema_migrations must remain unchanged when backup fails"
-    );
-
-    // Also verify non-directory obstruction (fails identically even when running as UID 0 root).
+    // Verify non-directory obstruction (fails identically even when running as UID 0 root).
     fs::remove_dir_all(&backups_dir).expect("remove backups dir");
     fs::write(&backups_dir, "not a directory\n").expect("obstruct backups path with regular file");
     let (status_file, combined_file) = run_daemon_expecting_exit(&data_dir).await;
     assert!(!status_file.success());
     assert!(combined_file.contains(&backups_dir.display().to_string()));
+    assert_eq!(
+        applied_versions(&db_path),
+        vec![1, 2, 3, 4],
+        "schema_migrations must remain unchanged when backup path is obstructed"
+    );
 }
 
 #[tokio::test]
@@ -208,7 +226,7 @@ async fn daemon_writes_no_backup_on_fresh_start_or_restart_at_max_version() {
 
         assert!(
             !data_dir.join("backups").exists(),
-            "attempt {attempt}: backups/ directory must not exist when no migration was pending on existing db"
+            "attempt {attempt}: backups/ directory must not exist on fresh start or restart at max version"
         );
         child.kill().await.expect("kill daemon");
         let _ = child.wait().await;
