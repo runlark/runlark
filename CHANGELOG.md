@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI (#48): добавлен офлайн-гейт `scripts/rust-pins.mjs` в `just lint-fast` (и тесты фикстур `scripts/rust-pins.test.mjs`), требующий точных версий `=x.y.z` в `[workspace.dependencies]`, наследования `.workspace = true` в крейтах workspace и 40-символьного hex `rev` для git-зависимостей.
 - Docs (#47): добавлены `SECURITY.md`, `CONTRIBUTING.md`, формы задач `.github/ISSUE_TEMPLATE/{config,task,bug,dogfooding-incident}.yml` (с отключением пустых issue и ссылкой на закрытое сообщение об уязвимости) и раздел `Acceptance Criteria` + `Closes #` в `.github/pull_request_template.md`.
 - CI (#90): удалены дубли `lint-wasm`/`lint-ts` и лишние npm-скрипты; `pre-commit` переведён на офлайн `just lint-fast`.
 - CI (#89): добавлен `Swatinem/rust-cache`, снят `CARGO_BUILD_JOBS=1`, объединён `cargo test` и убран второй запуск `cargo clippy`.
