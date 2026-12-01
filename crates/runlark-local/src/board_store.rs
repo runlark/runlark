@@ -13,8 +13,8 @@ use runlark_domain::{
     ArtifactKind, ArtifactRef, AttachArtifactCommand, Attempt, BoardCommand, CommandId,
     CreateProjectCommand, CreateTaskCommand, Decision, DecisionBinding, DomainEvent,
     MoveTaskStageCommand, Project, RecordAttemptCommand, RecordDecisionCommand, Revision, RunId,
-    Task, TaskStage, Timestamp, TransitionError, UpdateTaskPlanCommand, apply_decision,
-    move_task_stage, record_attempt_and_budget, update_task_plan,
+    Task, TaskStage, Timestamp, TransitionError, apply_decision, move_task_stage,
+    record_attempt_and_budget,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
@@ -25,15 +25,24 @@ pub enum BoardCommandOutcome {
     AlreadyExists { status: String },
 }
 
-struct CommandRecordMeta<'a> {
-    command_id: &'a CommandId,
-    aggregate_type: &'static str,
-    aggregate_id: &'a str,
-    command_type: &'static str,
-    payload_json: &'a str,
-    payload_hash: &'a str,
-    expected_revision: Revision,
-    now: Timestamp,
+/// Metadata written to the `board_commands` idempotency ledger.
+pub struct CommandRecordMeta<'a> {
+    pub command_id: &'a CommandId,
+    pub aggregate_type: &'static str,
+    pub aggregate_id: &'a str,
+    pub command_type: &'static str,
+    pub payload_json: &'a str,
+    pub payload_hash: &'a str,
+    pub expected_revision: Revision,
+    pub now: Timestamp,
+}
+
+/// Existing `board_commands` ledger entry loaded by [`BoardStore::lookup_board_command`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredBoardCommand {
+    pub payload_hash: String,
+    pub payload: String,
+    pub status: String,
 }
 
 pub struct BoardStore;
@@ -78,11 +87,15 @@ impl BoardStore {
         }
     }
 
-    fn insert_board_command(
-        tx: &Transaction<'_>,
+    /// Inserts a `board_commands` idempotency ledger row inside an active transaction.
+    ///
+    /// # Errors
+    /// Returns [`StorageError`] if SQL conversion or insertion fails.
+    pub fn insert_board_command(
+        conn: &Connection,
         meta: &CommandRecordMeta<'_>,
     ) -> Result<(), StorageError> {
-        tx.execute(
+        conn.execute(
             concat!(
                 "INSERT INTO board_commands (",
                 "command_id, aggregate_type, aggregate_id, command_type, payload, ",
@@ -103,6 +116,29 @@ impl BoardStore {
         Ok(())
     }
 
+    /// Looks up a previously persisted `board_commands` entry by `command_id`.
+    ///
+    /// # Errors
+    /// Returns [`StorageError::Sqlite`] if querying `board_commands` fails.
+    pub fn lookup_board_command(
+        conn: &Connection,
+        command_id: &CommandId,
+    ) -> Result<Option<StoredBoardCommand>, StorageError> {
+        conn.query_row(
+            "SELECT payload_hash, payload, status FROM board_commands WHERE command_id = ?1",
+            params![command_id.as_ref()],
+            |row| {
+                Ok(StoredBoardCommand {
+                    payload_hash: row.get(0)?,
+                    payload: row.get(1)?,
+                    status: row.get(2)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(StorageError::from)
+    }
+
     /// Fetches the stored `payload` JSON for an already-persisted `board_commands` entry, if any.
     ///
     /// # Errors
@@ -111,13 +147,7 @@ impl BoardStore {
         conn: &Connection,
         command_id: &CommandId,
     ) -> Result<Option<String>, StorageError> {
-        conn.query_row(
-            "SELECT payload FROM board_commands WHERE command_id = ?1",
-            params![command_id.as_ref()],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(StorageError::from)
+        Ok(Self::lookup_board_command(conn, command_id)?.map(|entry| entry.payload))
     }
 
     /// Atomically checks idempotency (`board_commands`), validates invariants, persists state,
@@ -137,20 +167,14 @@ impl BoardStore {
         let command_id = command.command_id();
 
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let existing: Option<(String, String)> = tx
-            .query_row(
-                "SELECT payload_hash, status FROM board_commands WHERE command_id = ?1",
-                params![command_id.as_ref()],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-
-        if let Some((existing_hash, status)) = existing {
+        if let Some(existing) = Self::lookup_board_command(&tx, command_id)? {
             tx.rollback()?;
-            if existing_hash != payload_hash {
+            if existing.payload_hash != payload_hash {
                 return Err(StorageError::CommandPayloadConflict(command_id.clone()));
             }
-            return Ok(BoardCommandOutcome::AlreadyExists { status });
+            return Ok(BoardCommandOutcome::AlreadyExists {
+                status: existing.status,
+            });
         }
 
         let (aggregate_type, aggregate_id, command_type, expected_revision) =
@@ -207,7 +231,9 @@ impl BoardStore {
             BoardCommand::CreateProject(c) => Self::exec_create_project(tx, c, now),
             BoardCommand::CreateTask(c) => Self::exec_create_task(tx, c, now),
             BoardCommand::MoveTaskStage(c) => Self::exec_move_task(tx, c, now),
-            BoardCommand::UpdateTaskPlan(c) => Self::exec_update_plan(tx, c, now),
+            BoardCommand::UpdateTaskPlan(_) => {
+                Err(StorageError::MigratedCommand("update_task_plan"))
+            }
             BoardCommand::RecordAttempt(c) => Self::exec_record_attempt(tx, c, now),
             BoardCommand::RecordDecision(c) => Self::exec_record_decision(tx, c, now),
             BoardCommand::AttachArtifact(c) => Self::exec_attach_artifact(tx, c, now),
@@ -298,18 +324,6 @@ impl BoardStore {
             has_accept,
             now,
         )?;
-        TaskStore::update_task_with_revision(tx, &outcome.new_task, task.revision)?;
-        Ok(outcome.events)
-    }
-
-    fn exec_update_plan(
-        tx: &Transaction<'_>,
-        c: &UpdateTaskPlanCommand,
-        now: Timestamp,
-    ) -> Result<Vec<DomainEvent>, StorageError> {
-        let task = TaskStore::get_task(tx, &c.task_id)?
-            .ok_or_else(|| StorageError::TaskNotFound(c.task_id.clone()))?;
-        let outcome = update_task_plan(&task, c.plan_text.clone(), c.expected_revision, now)?;
         TaskStore::update_task_with_revision(tx, &outcome.new_task, task.revision)?;
         Ok(outcome.events)
     }

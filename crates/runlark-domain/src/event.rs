@@ -3,6 +3,7 @@ use crate::id::{
     ArtifactDigest, AttemptId, CommandId, DecisionId, EventSeq, PolicyDigest, ProjectId,
     QuestionId, RunId, SessionId, TaskId, Timestamp,
 };
+use crate::kernel::plan::PlanEvent;
 use crate::project::ArtifactKind;
 use crate::task::{TaskKind, TaskStage, WorkflowStage};
 use serde::{Deserialize, Serialize};
@@ -156,4 +157,16 @@ pub enum DomainEvent {
         label: String,
         timestamp: Timestamp,
     },
+}
+
+impl From<(TaskId, Timestamp, &PlanEvent)> for DomainEvent {
+    fn from((task_id, timestamp, event): (TaskId, Timestamp, &PlanEvent)) -> Self {
+        match event {
+            PlanEvent::Updated { version, .. } => Self::TaskPlanUpdated {
+                task_id,
+                plan_version: *version,
+                timestamp,
+            },
+        }
+    }
 }

@@ -11,4 +11,4 @@ pub use stage::{
     RepairScheduleOutcome, StageTransitionOutcome, advance_run_stage, record_attempt_and_budget,
     schedule_repair,
 };
-pub use task::{TaskTransitionOutcome, move_task_stage, start_task_run, update_task_plan};
+pub use task::{TaskTransitionOutcome, move_task_stage, start_task_run};

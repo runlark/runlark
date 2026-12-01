@@ -4,6 +4,7 @@ use crate::id::{
     ArtifactDigest, AttemptId, CommandId, DecisionId, PolicyDigest, ProjectId, Revision, RunId,
     TaskId, Timestamp,
 };
+use crate::kernel::plan::PlanCommand;
 use crate::project::ArtifactKind;
 use crate::task::{ActorRole, TaskKind, TaskStage, WorkflowStage};
 use serde::{Deserialize, Serialize};
@@ -54,6 +55,14 @@ pub struct UpdateTaskPlanCommand {
     pub plan_text: String,
     pub expected_revision: Revision,
     pub created_at: Timestamp,
+}
+
+impl From<&UpdateTaskPlanCommand> for PlanCommand {
+    fn from(cmd: &UpdateTaskPlanCommand) -> Self {
+        Self::Update {
+            text: cmd.plan_text.clone(),
+        }
+    }
 }
 
 /// Command to record an attempt outcome and cost ledger delta on a run.

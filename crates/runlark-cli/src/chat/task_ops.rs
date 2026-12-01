@@ -1,19 +1,23 @@
 use super::{ChatDispatchRequest, ChatDispatchResponse};
+use crate::application::work_planning;
 use crate::routes::board::{BoardQuery, get_board};
-use crate::routes::error::{ApiError, api_error, storage_error_to_http};
+use crate::routes::error::{ApiError, api_error, app_error_to_http, storage_error_to_http};
 use crate::routes::task_actions::{
     AcceptTaskRequest, RejectTaskRequest, StartTaskRequest, accept_task, reject_task, start_task,
 };
+use crate::routes::task_planning::update_team_task_plan;
 use crate::routes::tasks::{
     CreateTaskRequest, MoveTaskRequest, PlanTaskRequest, create_task, move_task, plan_task,
 };
+use crate::routes::team_gate;
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use runlark_domain::{RunId, TaskId, TaskKind, TaskStage};
+use runlark_domain::{CommandId, RunId, TaskId, TaskKind, TaskStage, Timestamp};
 use runlark_local::{SessionStore, TaskStore};
 use serde_json::Value;
+use uuid::Uuid;
 
 pub(super) async fn exec_create_task(
     state: AppState,
@@ -78,23 +82,65 @@ pub(super) async fn exec_move_task(
     ))
 }
 
-pub(super) async fn exec_update_plan(
-    state: AppState,
+pub(super) async fn update_plan(
+    state: &AppState,
     req: ChatDispatchRequest,
     task_id: &TaskId,
     plan_text: String,
 ) -> Result<(StatusCode, ChatDispatchResponse), ApiError> {
-    let Json(task) = plan_task(
-        State(state),
-        Path(task_id.0.clone()),
-        Json(PlanTaskRequest {
-            command_id: req.command_id,
-            plan_text,
-            expected_revision: None,
-            approve: false,
-        }),
+    let now = Timestamp(AppState::current_timestamp_ms());
+    if let Some((task, ctx)) = team_gate::resolve_task_team_context(state, task_id)? {
+        let Json(updated) = update_team_task_plan(
+            state,
+            &ctx,
+            &task,
+            PlanTaskRequest {
+                command_id: req.command_id,
+                plan_text,
+                expected_revision: None,
+                approve: false,
+            },
+            now,
+        )
+        .await?;
+        return Ok((
+            StatusCode::OK,
+            ChatDispatchResponse {
+                command: "plan".to_string(),
+                summary: format!(
+                    "Updated plan for {} (v{})",
+                    updated.id, updated.plan_version
+                ),
+                data: serde_json::to_value(&updated).unwrap_or(Value::Null),
+            },
+        ));
+    }
+
+    let command_id = CommandId::from(
+        req.command_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("cmd_plan_{}", Uuid::new_v4().simple())),
+    );
+    let mut conn = state.get_connection().map_err(storage_error_to_http)?;
+    work_planning::update_plan(
+        &mut conn,
+        &state.after_commit,
+        &command_id,
+        task_id,
+        plan_text,
+        None,
+        now,
     )
-    .await?;
+    .map_err(app_error_to_http)?;
+    let task = TaskStore::get_task(&conn, task_id)
+        .map_err(storage_error_to_http)?
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::NOT_FOUND,
+                "task_not_found",
+                format!("Task not found: {task_id}"),
+            )
+        })?;
     Ok((
         StatusCode::OK,
         ChatDispatchResponse {

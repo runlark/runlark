@@ -2,7 +2,7 @@ use runlark_domain::{
     ActorRole, ArtifactDigest, BudgetPolicy, Decision, DecisionBinding, DecisionId, DecisionKind,
     DomainError, DomainEvent, PolicyDigest, Project, ProjectId, Revision, Run, RunId, RunStatus,
     SessionId, Task, TaskId, TaskKind, TaskStage, Timestamp, TransitionError, WorkflowStage,
-    advance_run_stage, apply_decision, move_task_stage, start_task_run, update_task_plan,
+    advance_run_stage, apply_decision, move_task_stage, start_task_run,
 };
 
 fn digest_a() -> ArtifactDigest {
@@ -222,10 +222,9 @@ fn test_board_stage_guards_prevent_agent_self_acceptance_and_active_run_eviction
 #[test]
 fn test_decision_binding_and_acceptance_transition() {
     let mut task = sample_task(TaskKind::QuickFix);
-    task = update_task_plan(&task, "Quick fix plan", Revision(1), Timestamp(1050))
-        .expect("update plan")
-        .new_task;
-    assert_eq!(task.plan_version, 2);
+    task.plan_text = Some("Quick fix plan".to_string());
+    task.plan_version = 2;
+    task.revision = Revision(2);
 
     task.stage = TaskStage::Acceptance;
     task.workflow_stage = WorkflowStage::HumanAcceptance;

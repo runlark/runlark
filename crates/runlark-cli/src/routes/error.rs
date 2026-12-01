@@ -1,7 +1,8 @@
+use crate::application::AppError;
 use crate::team_sync::TeamServerError;
 use axum::Json;
 use axum::http::StatusCode;
-use runlark_domain::{RunStatus, TransitionError};
+use runlark_domain::{Revision, RunStatus, TransitionError};
 use runlark_local::{StorageError, sha256_hex};
 use serde::Serialize;
 
@@ -35,6 +36,37 @@ pub fn api_error(status: StatusCode, error: &'static str, message: impl Into<Str
     )
 }
 
+/// Builds a `409 Conflict` [`ApiError`] for a revision mismatch.
+fn revision_mismatch_http(expected: Revision, actual: Revision) -> ApiError {
+    (
+        StatusCode::CONFLICT,
+        Json(ApiErrorBody {
+            error: "revision_mismatch",
+            server_code: Some("revision_mismatch".to_string()),
+            message: format!("Revision mismatch: expected {expected}, actual {actual}"),
+            expected_revision: Some(expected.0),
+            actual_revision: Some(actual.0),
+        }),
+    )
+}
+
+/// Maps an [`AppError`] from an application service into a structured HTTP status and JSON body.
+pub fn app_error_to_http(err: AppError) -> ApiError {
+    match err {
+        AppError::NotFound { code, message } => api_error(StatusCode::NOT_FOUND, code, message),
+        AppError::Rejected { code, message } => {
+            api_error(StatusCode::UNPROCESSABLE_ENTITY, code, message)
+        }
+        AppError::RevisionMismatch { expected, actual } => revision_mismatch_http(expected, actual),
+        AppError::CommandPayloadConflict(id) => api_error(
+            StatusCode::CONFLICT,
+            "command_payload_conflict",
+            format!("Command payload conflict: command {id} exists with differing payload"),
+        ),
+        AppError::Storage(storage_err) => storage_error_to_http(storage_err),
+    }
+}
+
 /// Maps a [`StorageError`] (including domain [`TransitionError`]) into a structured HTTP status and JSON body.
 pub fn storage_error_to_http(err: StorageError) -> ApiError {
     if let Some((code, msg)) = storage_not_found_pair(&err) {
@@ -46,6 +78,10 @@ pub fn storage_error_to_http(err: StorageError) -> ApiError {
             "command_payload_conflict",
             format!("Command payload conflict: command {id} exists with differing payload"),
         ),
+        StorageError::RevisionMismatch { expected, actual }
+        | StorageError::Transition(TransitionError::RevisionMismatch { expected, actual }) => {
+            revision_mismatch_http(expected, actual)
+        }
         StorageError::CursorGap { expected, actual } => api_error(
             StatusCode::CONFLICT,
             "cursor_gap",
@@ -64,16 +100,6 @@ pub fn storage_error_to_http(err: StorageError) -> ApiError {
         StorageError::Io(e) => {
             api_error(StatusCode::INTERNAL_SERVER_ERROR, "io_error", e.to_string())
         }
-        StorageError::Transition(TransitionError::RevisionMismatch { expected, actual }) => (
-            StatusCode::CONFLICT,
-            Json(ApiErrorBody {
-                error: "revision_mismatch",
-                server_code: Some("revision_mismatch".to_string()),
-                message: format!("Revision mismatch: expected {expected}, actual {actual}"),
-                expected_revision: Some(expected.0),
-                actual_revision: Some(actual.0),
-            }),
-        ),
         StorageError::Transition(
             te @ (TransitionError::SessionMismatch { .. } | TransitionError::NoActiveRun),
         ) => api_error(

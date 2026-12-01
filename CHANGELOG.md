@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- DDD kernel (#51, ADR 0002/0009): добавлены чистый модуль `runlark-domain::kernel` (`Decider`, `fold`, `PlanDecider`) с проверкой Aeneas-подмножества (`just lint-kernel`), порт `Repository<D>` и `TaskPlanRepository` с типизированным `StorageError::RevisionMismatch`, слой `runlark-cli::application` (`command_flow::execute`, `AfterCommit`, `AppError`, `work_planning::update_plan`) и границы `easement` (`runlark-domain-kernel`, `runlark-cli-application`); solo-обновление плана задачи в HTTP и чате переведено на новый контур со старой идемпотентностью `board_commands` и live-уведомлением подписчиков, устаревшие `update_task_plan` и `BoardStore::exec_update_plan` удалены.
 - CI (#90): удалены дубли `lint-wasm`/`lint-ts` и лишние npm-скрипты; `pre-commit` переведён на офлайн `just lint-fast`.
 - CI (#89): добавлен `Swatinem/rust-cache`, снят `CARGO_BUILD_JOBS=1`, объединён `cargo test` и убран второй запуск `cargo clippy`.
 - Legacy REST-демон больше не отвечает браузерам чужих сайтов (ADR 0001, до удаления REST в #73): убран permissive CORS, запрос с не-loopback `Host` получает `403 forbidden_host`, POST без `Content-Type: application/json` получает `415 json_body_required` до запуска обработчика, а `runlark daemon --host` принимает только `127.0.0.1`/другой loopback IP, `::1` или `localhost` и иначе завершается ошибкой до создания каталога данных. Клиент доски DSH-плагина отправляет `{}` в POST без тела.

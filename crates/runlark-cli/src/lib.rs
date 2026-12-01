@@ -1,3 +1,4 @@
+pub mod application;
 pub mod chat;
 pub mod cli;
 pub mod daemon;
@@ -17,6 +18,7 @@ pub mod team_sync;
 pub mod verification;
 pub mod worktree;
 
+pub use application::{AfterCommit, AppError, CommandOutcome};
 pub use chat::{ChatDispatchRequest, ChatDispatchResponse, dispatch_chat_command};
 pub use daemon::{build_router, run_daemon, run_daemon_with_dsh};
 pub use dsh_events::{
