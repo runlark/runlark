@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parseToml } from "./toml.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "rust-pins.mjs");
@@ -229,7 +230,7 @@ test("member declaring an inline registry dependency without workspace = true fa
     });
     const subtableResult = runPins(subtableFailing);
 
-    assert.equal(subtableResult.status, 1);
+    assert.equal(subtableResult.status, 1, subtableResult.stderr);
     assert.match(subtableResult.stderr, /crates\/member-a\/Cargo\.toml/);
     assert.match(subtableResult.stderr, /tokio/);
 });
@@ -311,24 +312,57 @@ test("git dependencies require a 40-char lowercase hex rev and workspace path de
     }
 });
 
-test("passes without network access", () => {
-    const unshare = spawnSync("unshare", ["-rn", process.execPath, SCRIPT], {
+test("passes under kernel network isolation (unshare -rn)", (t) => {
+    const probe = spawnSync("unshare", ["-rn", "true"], {
         cwd: REPO_ROOT,
         env: ENV,
         encoding: "utf8",
     });
 
-    if (unshare.status === 0) {
+    if (probe.error) {
+        t.skip(`unshare binary unavailable: ${probe.error.message}`);
+        return;
+    }
+    if (probe.status !== 0) {
+        t.skip(`unshare -rn not permitted in this environment: ${probe.stderr.trim()}`);
         return;
     }
 
-    // Container sandboxes without CAP_SYS_ADMIN / userns disallow unshare -rn; verify with dead proxies and Cargo offline env.
-    const fallback = runPins(REPO_ROOT, {
-        CARGO_NET_OFFLINE: "true",
-        HTTP_PROXY: "http://127.0.0.1:1",
-        HTTPS_PROXY: "http://127.0.0.1:1",
-        ALL_PROXY: "http://127.0.0.1:1",
+    const isolated = spawnSync("unshare", ["-rn", process.execPath, SCRIPT], {
+        cwd: REPO_ROOT,
+        env: ENV,
+        encoding: "utf8",
     });
 
-    assert.equal(fallback.status, 0, fallback.stderr);
+    assert.equal(isolated.error, undefined);
+    assert.equal(isolated.status, 0, `rust-pins failed under unshare -rn: ${isolated.stderr}`);
+});
+
+test("exits 1 cleanly when cargo is missing and parses multiline/literal TOML constructs", () => {
+    const missingCargo = runPins(REPO_ROOT, { PATH: "" });
+
+    assert.equal(missingCargo.status, 1);
+    assert.match(missingCargo.stderr, /cargo metadata failed:/);
+    assert.doesNotMatch(missingCargo.stderr, /Unhandled|throw/i);
+
+    const doc = parseToml(
+        [
+            "\uFEFF# leading comment",
+            "[[bin]]",
+            'name = "demo"',
+            'desc = """',
+            "hello \\u0041 \\",
+            '  world"""',
+            "lit = '''raw 'quotes' ok'''",
+            "[target.'cfg(unix)'.dependencies]",
+            'serde = { workspace = true, features = ["derive"] }',
+            "",
+        ].join("\n"),
+        "Cargo.toml",
+    );
+
+    assert.equal(doc.bin[0].name, "demo");
+    assert.equal(doc.bin[0].desc, "hello A world");
+    assert.equal(doc.bin[0].lit, "raw 'quotes' ok");
+    assert.equal(doc.target["cfg(unix)"].dependencies.serde.workspace, true);
 });

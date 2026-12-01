@@ -7,10 +7,10 @@
 
 `mise exec -- just check` — общий локальный, pre-push и CI gate:
 
-- `lint-fast`: быстрые офлайн-проверки pre-commit (`lint-scope`, `lint-size`,
-  `scripts/rust-pins.mjs` для точных версий `=x.y.z`, наследования `.workspace = true` и 40-hex
-  `rev` у Rust-зависимостей, `cargo fmt --all --check`, `lint-files`, `lint-skills`, redacted
-  Gitleaks).
+- `lint-fast`: быстрые офлайн-проверки pre-commit (входят также в `just lint` и `just check`:
+  `lint-scope`, `lint-size`, `scripts/rust-pins.mjs` для точных версий `=x.y.z`, наследования
+  `.workspace = true` включая `dev-`/`build-`/`target.*` и 40-hex `rev` у git-зависимостей Rust,
+  `cargo fmt --all --check`, `lint-files`, `lint-skills`, redacted Gitleaks).
 - `lint-scope`: продуктовые исходники запрещены до интеграции их настоящих гейтов.
 - `lint-size`: существующий проверенный индексный лимит 20 000 байт; legacy baseline не перенесён.
 - `lint-files`: Oxfmt, Markdown, TOML, EditorConfig, shell, actions, offline workflow security,
