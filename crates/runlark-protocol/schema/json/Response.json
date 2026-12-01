@@ -1,45 +1,13 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Response",
-  "description": "JSON-RPC 2.0 response message (`result` or `error`, mutually exclusive).",
-  "type": "object",
-  "properties": {
-    "error": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/ErrorObject"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "id": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/RequestId"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "jsonrpc": {
-      "type": "string"
-    },
-    "result": true
-  },
-  "required": [
-    "jsonrpc"
-  ],
   "$defs": {
     "ErrorObject": {
-      "description": "JSON-RPC 2.0 error payload inside an error [`Response`].",
-      "type": "object",
+      "description": "JSON-RPC 2.0 error payload inside an [`ErrorResponse`].",
       "properties": {
         "code": {
-          "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648,
+          "type": "integer"
         },
         "data": true,
         "message": {
@@ -49,19 +17,88 @@
       "required": [
         "code",
         "message"
-      ]
+      ],
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "additionalProperties": false,
+      "description": "Error JSON-RPC 2.0 response envelope carrying `error` without `result`.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorObject"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "format": "int64",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "JSON-RPC 2.0 request correlation identifier (integer or string)."
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "type": "object"
+    },
+    "JsonRpcVersion": {
+      "const": "2.0",
+      "type": "string"
     },
     "RequestId": {
-      "description": "JSON-RPC 2.0 request correlation identifier (integer or string).",
       "anyOf": [
         {
-          "type": "integer",
-          "format": "int64"
+          "format": "int64",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         },
         {
           "type": "string"
         }
-      ]
+      ],
+      "description": "JSON-RPC 2.0 request correlation identifier (integer or string)."
+    },
+    "SuccessResponse": {
+      "additionalProperties": false,
+      "description": "Successful JSON-RPC 2.0 response envelope carrying `result` without `error`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": true
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "type": "object"
     }
-  }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/SuccessResponse"
+    },
+    {
+      "$ref": "#/$defs/ErrorResponse"
+    }
+  ],
+  "description": "JSON-RPC 2.0 response message (`SuccessResponse` or `ErrorResponse`, mutually exclusive).",
+  "title": "Response"
 }

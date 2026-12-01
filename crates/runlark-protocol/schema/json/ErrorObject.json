@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ErrorObject",
-  "description": "JSON-RPC 2.0 error payload inside an error [`Response`].",
-  "type": "object",
+  "description": "JSON-RPC 2.0 error payload inside an [`ErrorResponse`].",
   "properties": {
     "code": {
-      "type": "integer",
-      "format": "int32"
+      "format": "int32",
+      "maximum": 2147483647,
+      "minimum": -2147483648,
+      "type": "integer"
     },
     "data": true,
     "message": {
@@ -16,5 +16,7 @@
   "required": [
     "code",
     "message"
-  ]
+  ],
+  "title": "ErrorObject",
+  "type": "object"
 }

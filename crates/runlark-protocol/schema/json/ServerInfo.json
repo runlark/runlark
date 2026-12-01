@@ -1,8 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ServerInfo",
   "description": "Server identity returned by `initialize`.",
-  "type": "object",
   "properties": {
     "name": {
       "type": "string"
@@ -14,5 +12,7 @@
   "required": [
     "name",
     "version"
-  ]
+  ],
+  "title": "ServerInfo",
+  "type": "object"
 }

@@ -14,7 +14,8 @@ pub use error::{
 };
 pub use handshake::{ConnectionPhase, MethodRef, admit, complete_initialize};
 pub use jsonrpc::{
-    ErrorObject, JSONRPC_VERSION, Message, Notification, Request, RequestId, Response,
+    ErrorObject, ErrorResponse, JSONRPC_VERSION, JsonRpcVersion, Message, Notification, Request,
+    RequestId, Response, SuccessResponse,
 };
 pub use registry::{
     ClientNotification, ClientRequest, METHODS, MethodDescriptor, MethodDirection, MethodMetadata,

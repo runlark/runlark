@@ -7,6 +7,29 @@ use serde_json::{Value, json};
 /// Required JSON-RPC wire version string.
 pub const JSONRPC_VERSION: &str = "2.0";
 
+/// Exact wire version tag (`"2.0"`) carried by every JSON-RPC 2.0 envelope.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(ts_rs::TS))]
+pub enum JsonRpcVersion {
+    #[default]
+    #[serde(rename = "2.0")]
+    V2,
+}
+
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for JsonRpcVersion {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("JsonRpcVersion")
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "const": "2.0"
+        })
+    }
+}
+
 /// JSON-RPC 2.0 request correlation identifier (integer or string).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
@@ -16,7 +39,7 @@ pub enum RequestId {
     String(String),
 }
 
-/// JSON-RPC 2.0 error payload inside an error [`Response`].
+/// JSON-RPC 2.0 error payload inside an [`ErrorResponse`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -132,10 +155,9 @@ fn extract_serde_field_path(tracked_path: &str, inner_msg: &str) -> Option<Strin
 /// JSON-RPC 2.0 request message carrying raw unparsed `params`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Request {
-    #[cfg_attr(feature = "schema", ts(type = "\"2.0\""))]
-    pub jsonrpc: String,
+    pub jsonrpc: JsonRpcVersion,
     pub id: RequestId,
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -148,7 +170,7 @@ impl Request {
     #[must_use]
     pub fn new(id: RequestId, method: impl Into<String>, params: Option<Box<RawValue>>) -> Self {
         Self {
-            jsonrpc: JSONRPC_VERSION.to_string(),
+            jsonrpc: JsonRpcVersion::V2,
             id,
             method: method.into(),
             params,
@@ -156,13 +178,12 @@ impl Request {
     }
 }
 
-/// JSON-RPC 2.0 notification message (no `id`) carrying raw unparsed `params`.
+/// JSON-RPC 2.0 notification message (`id` forbidden) carrying raw unparsed `params`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Notification {
-    #[cfg_attr(feature = "schema", ts(type = "\"2.0\""))]
-    pub jsonrpc: String,
+    pub jsonrpc: JsonRpcVersion,
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", ts(optional, type = "unknown"))]
@@ -174,50 +195,63 @@ impl Notification {
     #[must_use]
     pub fn new(method: impl Into<String>, params: Option<Box<RawValue>>) -> Self {
         Self {
-            jsonrpc: JSONRPC_VERSION.to_string(),
+            jsonrpc: JsonRpcVersion::V2,
             method: method.into(),
             params,
         }
     }
 }
 
-/// JSON-RPC 2.0 response message (`result` or `error`, mutually exclusive).
+/// Successful JSON-RPC 2.0 response envelope carrying `result` without `error`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct Response {
-    #[cfg_attr(feature = "schema", ts(type = "\"2.0\""))]
-    pub jsonrpc: String,
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SuccessResponse {
+    pub jsonrpc: JsonRpcVersion,
+    pub id: RequestId,
+    #[cfg_attr(feature = "schema", ts(type = "unknown"))]
+    pub result: Box<RawValue>,
+}
+
+/// Error JSON-RPC 2.0 response envelope carrying `error` without `result`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ErrorResponse {
+    pub jsonrpc: JsonRpcVersion,
+    #[cfg_attr(feature = "schema", schemars(required))]
     pub id: Option<RequestId>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", ts(optional, type = "unknown"))]
-    pub result: Option<Box<RawValue>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", ts(optional))]
-    pub error: Option<ErrorObject>,
+    pub error: ErrorObject,
+}
+
+/// JSON-RPC 2.0 response message (`SuccessResponse` or `ErrorResponse`, mutually exclusive).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ts_rs::TS))]
+#[serde(untagged)]
+pub enum Response {
+    Success(SuccessResponse),
+    Error(ErrorResponse),
 }
 
 impl Response {
     /// Creates a successful JSON-RPC 2.0 response envelope.
     #[must_use]
     pub fn success(id: RequestId, result: Box<RawValue>) -> Self {
-        Self {
-            jsonrpc: JSONRPC_VERSION.to_string(),
-            id: Some(id),
-            result: Some(result),
-            error: None,
-        }
+        Self::Success(SuccessResponse {
+            jsonrpc: JsonRpcVersion::V2,
+            id,
+            result,
+        })
     }
 
     /// Creates an error JSON-RPC 2.0 response envelope.
     #[must_use]
     pub fn error(id: Option<RequestId>, error: ErrorObject) -> Self {
-        Self {
-            jsonrpc: JSONRPC_VERSION.to_string(),
+        Self::Error(ErrorResponse {
+            jsonrpc: JsonRpcVersion::V2,
             id,
-            result: None,
-            error: Some(error),
-        }
+            error,
+        })
     }
 }
 
@@ -289,11 +323,8 @@ impl Message {
         let FieldSlot::Present(raw_version) = env.jsonrpc else {
             return Err(ErrorObject::invalid_request("Missing \"jsonrpc\" version"));
         };
-        let version = serde_json::from_str::<String>(raw_version.get())
-            .map_err(|_| ErrorObject::invalid_request("\"jsonrpc\" must be a string"))?;
-        if version != JSONRPC_VERSION {
-            return Err(ErrorObject::invalid_request("\"jsonrpc\" must be \"2.0\""));
-        }
+        serde_json::from_str::<JsonRpcVersion>(raw_version.get())
+            .map_err(|_| ErrorObject::invalid_request("\"jsonrpc\" must be \"2.0\""))?;
 
         match env.method {
             FieldSlot::Present(raw_method) => {
@@ -355,18 +386,22 @@ impl Message {
         let FieldSlot::Present(raw_id) = id_slot else {
             return Err(ErrorObject::invalid_request("Response must contain \"id\""));
         };
-        let id = serde_json::from_str::<Option<RequestId>>(raw_id.get()).map_err(|_| {
-            ErrorObject::invalid_request("Response \"id\" must be integer, string, or null")
-        })?;
 
         match (result_slot, error_slot) {
-            (FieldSlot::Present(result), FieldSlot::Absent) => Ok(Self::Response(Response {
-                jsonrpc: JSONRPC_VERSION.to_string(),
-                id,
-                result: Some(result),
-                error: None,
-            })),
+            (FieldSlot::Present(result), FieldSlot::Absent) => {
+                let id = serde_json::from_str::<RequestId>(raw_id.get()).map_err(|_| {
+                    ErrorObject::invalid_request(
+                        "Success response \"id\" must be an integer or string",
+                    )
+                })?;
+                Ok(Self::Response(Response::success(id, result)))
+            }
             (FieldSlot::Absent, FieldSlot::Present(raw_err)) => {
+                let id = serde_json::from_str::<Option<RequestId>>(raw_id.get()).map_err(|_| {
+                    ErrorObject::invalid_request(
+                        "Error response \"id\" must be integer, string, or null",
+                    )
+                })?;
                 let error = serde_json::from_str::<ErrorObject>(raw_err.get()).map_err(|_| {
                     ErrorObject::invalid_request("Invalid JSON-RPC \"error\" object")
                 })?;

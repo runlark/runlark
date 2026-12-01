@@ -1,6 +1,6 @@
 use runlark_protocol::{
-    ApplicationErrorData, ApplicationErrorKind, ClientNotification, ClientRequest, CommandReceipt,
-    Message, Secret,
+    ApplicationErrorData, ApplicationErrorKind, ClientNotification, ClientRequest, CommandId,
+    CommandReceipt, Message, Response, Secret,
 };
 
 #[test]
@@ -47,7 +47,10 @@ fn initialize_result_response_roundtrips_to_identical_bytes() {
     let Message::Response(resp) = msg else {
         panic!("expected Response");
     };
-    let result_raw = resp.result.as_ref().expect("result present").get();
+    let Response::Success(ref ok_resp) = resp else {
+        panic!("expected SuccessResponse");
+    };
+    let result_raw = ok_resp.result.get();
     let parsed_result: runlark_protocol::InitializeResult =
         serde_json::from_str(result_raw).expect("parse InitializeResult");
     assert_eq!(
@@ -68,8 +71,7 @@ fn initialized_notification_roundtrips_to_identical_bytes() {
         panic!("expected Notification");
     };
     let ClientNotification::Initialized(params) =
-        serde_json::from_str(notif.params.as_ref().expect("params").get())
-            .map(ClientNotification::Initialized)
+        ClientNotification::parse(&notif.method, notif.params.as_deref())
             .expect("parse InitializedParams");
     assert_eq!(
         serde_json::to_vec(&params).expect("serialise params"),
@@ -87,9 +89,11 @@ fn error_response_and_command_receipt_roundtrip_to_identical_bytes() {
     let Message::Response(resp) = msg else {
         panic!("expected Response");
     };
-    let err_obj = resp.error.as_ref().expect("error object");
+    let Response::Error(ref err_resp) = resp else {
+        panic!("expected ErrorResponse");
+    };
     let app_data: ApplicationErrorData =
-        serde_json::from_value(err_obj.data.clone().expect("error data"))
+        serde_json::from_value(err_resp.error.data.clone().expect("error data"))
             .expect("parse ApplicationErrorData");
     assert_eq!(app_data.kind, ApplicationErrorKind::RevisionMismatch);
     assert_eq!(
@@ -100,8 +104,12 @@ fn error_response_and_command_receipt_roundtrip_to_identical_bytes() {
     let receipt_fixture = br#"{"commandId":"cmd-7","replayed":false,"revision":4}"#;
     let receipt: CommandReceipt =
         serde_json::from_slice(receipt_fixture).expect("parse CommandReceipt");
+    assert_eq!(receipt.command_id.as_str(), "cmd-7");
     assert_eq!(
         serde_json::to_vec(&receipt).expect("serialise CommandReceipt"),
         receipt_fixture
     );
+
+    assert!(serde_json::from_slice::<CommandId>(br#""""#).is_err());
+    assert!(serde_json::from_slice::<CommandId>(br#""   ""#).is_err());
 }

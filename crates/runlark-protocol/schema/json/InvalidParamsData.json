@@ -1,8 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "InvalidParamsData",
   "description": "Structured `error.data` payload for `-32602` invalid parameter errors.",
-  "type": "object",
   "properties": {
     "path": {
       "type": "string"
@@ -10,5 +8,7 @@
   },
   "required": [
     "path"
-  ]
+  ],
+  "title": "InvalidParamsData",
+  "type": "object"
 }

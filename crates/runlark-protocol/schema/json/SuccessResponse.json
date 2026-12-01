@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "JsonRpcVersion": {
+      "const": "2.0",
+      "type": "string"
+    },
+    "RequestId": {
+      "anyOf": [
+        {
+          "format": "int64",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "JSON-RPC 2.0 request correlation identifier (integer or string)."
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Successful JSON-RPC 2.0 response envelope carrying `result` without `error`.",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/RequestId"
+    },
+    "jsonrpc": {
+      "$ref": "#/$defs/JsonRpcVersion"
+    },
+    "result": true
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "result"
+  ],
+  "title": "SuccessResponse",
+  "type": "object"
+}

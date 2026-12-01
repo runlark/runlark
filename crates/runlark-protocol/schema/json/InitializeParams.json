@@ -1,8 +1,53 @@
 {
+  "$defs": {
+    "ClientCapabilities": {
+      "additionalProperties": false,
+      "description": "Per-connection capability opt-ins declared by the client during `initialize`.",
+      "properties": {
+        "experimentalApi": {
+          "default": false,
+          "type": "boolean"
+        },
+        "optOutNotificationMethods": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "ClientInfo": {
+      "additionalProperties": false,
+      "description": "Client metadata sent during `initialize`.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "InitializeParams",
+  "additionalProperties": false,
   "description": "Parameters for the `initialize` lifecycle request.",
-  "type": "object",
   "properties": {
     "capabilities": {
       "$ref": "#/$defs/ClientCapabilities",
@@ -15,57 +60,16 @@
       "$ref": "#/$defs/ClientInfo"
     },
     "protocolVersion": {
-      "type": "integer",
       "format": "uint32",
-      "minimum": 0
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
     }
   },
-  "additionalProperties": false,
   "required": [
     "protocolVersion",
     "clientInfo"
   ],
-  "$defs": {
-    "ClientCapabilities": {
-      "description": "Per-connection capability opt-ins declared by the client during `initialize`.",
-      "type": "object",
-      "properties": {
-        "experimentalApi": {
-          "type": "boolean",
-          "default": false
-        },
-        "optOutNotificationMethods": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "ClientInfo": {
-      "description": "Client metadata sent during `initialize`.",
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "title": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "version": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "name",
-        "version"
-      ]
-    }
-  }
+  "title": "InitializeParams",
+  "type": "object"
 }

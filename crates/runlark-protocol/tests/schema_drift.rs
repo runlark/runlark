@@ -61,9 +61,14 @@ fn diff_trees(
 }
 
 fn write_tree(root: &Path, expected: &BTreeMap<String, String>) {
-    if root.exists() {
-        fs::remove_dir_all(root)
-            .unwrap_or_else(|err| panic!("failed to clear {}: {err}", root.display()));
+    let actual = collect_actual_files(root);
+    for stale_rel in actual.keys() {
+        if !expected.contains_key(stale_rel) {
+            let stale_path = root.join(stale_rel);
+            fs::remove_file(&stale_path).unwrap_or_else(|err| {
+                panic!("failed to remove stale {}: {err}", stale_path.display())
+            });
+        }
     }
     for (rel, content) in expected {
         let full = root.join(rel);

@@ -84,7 +84,7 @@ dispatch.
 sit behind the optional `schema` Cargo feature, which the daemon binary does not enable.
 
 - Generated artifacts live in `crates/runlark-protocol/schema/json/<Type>.json` plus `json/methods.json`,
-  and `crates/runlark-protocol/schema/ts/<Type>.ts` plus `ts/index.ts`.
+  and `crates/runlark-protocol/schema/ts/<Type>.ts` plus `ts/index.ts` and `ts/tsconfig.json`.
 - Regenerate after editing protocol types:
 
   ```sh

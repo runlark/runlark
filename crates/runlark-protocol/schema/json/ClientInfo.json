@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ClientInfo",
+  "additionalProperties": false,
   "description": "Client metadata sent during `initialize`.",
-  "type": "object",
   "properties": {
     "name": {
+      "minLength": 1,
       "type": "string"
     },
     "title": {
@@ -14,12 +14,14 @@
       ]
     },
     "version": {
+      "minLength": 1,
       "type": "string"
     }
   },
-  "additionalProperties": false,
   "required": [
     "name",
     "version"
-  ]
+  ],
+  "title": "ClientInfo",
+  "type": "object"
 }
