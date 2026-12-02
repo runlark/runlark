@@ -20,14 +20,16 @@ pub fn from_sql_i64(val: i64, column: usize) -> rusqlite::Result<u64> {
     u64::try_from(val).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(column, val))
 }
 
-/// Configures standard pragmas on a `SQLite` connection for durable concurrency.
+/// Configures standard pragmas on a `SQLite` connection (`journal_mode = WAL` on file databases,
+/// `synchronous = FULL`, `foreign_keys = ON`, `busy_timeout = 5000`) so committed intents are
+/// durable on disk before external effects run.
 ///
 /// # Errors
 /// Returns `StorageError` if pragma execution fails.
 pub fn configure_connection(conn: &Connection) -> Result<(), StorageError> {
     conn.execute_batch(concat!(
         "PRAGMA journal_mode = WAL;",
-        "PRAGMA synchronous = NORMAL;",
+        "PRAGMA synchronous = FULL;",
         "PRAGMA foreign_keys = ON;",
         "PRAGMA busy_timeout = 5000;"
     ))?;
