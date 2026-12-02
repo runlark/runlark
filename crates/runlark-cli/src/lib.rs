@@ -4,6 +4,7 @@ pub mod daemon;
 pub mod dsh_events;
 pub mod dsh_subscriber;
 pub mod git_pr;
+pub mod logging;
 pub mod outbox;
 pub mod plugin;
 pub mod repair;
