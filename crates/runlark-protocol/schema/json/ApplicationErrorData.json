@@ -1,0 +1,29 @@
+{
+  "$defs": {
+    "ApplicationErrorKind": {
+      "description": "Closed discriminator carried in `error.data.kind` for `-32010` application errors.",
+      "enum": [
+        "notFound",
+        "revisionMismatch",
+        "commandPayloadConflict",
+        "invalidTransition",
+        "humanChannelRequired",
+        "teamUnavailable",
+        "outcomeUnknown"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Structured `error.data` payload for `-32010` application rejections.",
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/ApplicationErrorKind"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "title": "ApplicationErrorData",
+  "type": "object"
+}

@@ -1,0 +1,26 @@
+{
+  "$defs": {
+    "JsonRpcVersion": {
+      "const": "2.0",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "JSON-RPC 2.0 notification message (`id` forbidden) carrying raw unparsed `params`.",
+  "properties": {
+    "jsonrpc": {
+      "$ref": "#/$defs/JsonRpcVersion"
+    },
+    "method": {
+      "type": "string"
+    },
+    "params": true
+  },
+  "required": [
+    "jsonrpc",
+    "method"
+  ],
+  "title": "Notification",
+  "type": "object"
+}

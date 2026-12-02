@@ -23,6 +23,7 @@ Bootstrap содержит документацию и инструменты п
 crates/runlark-domain/              pure types, commands, events, transitions
 crates/runlark-domain/src/kernel/   Aeneas-extractable pure deciders (Decider, fold)
 crates/runlark-local/               SQLite repositories, writer, journal/outbox, recovery
+crates/runlark-protocol/            JSON-RPC 2.0 v1 DTOs, handshake, method registry, schema export
 crates/runlark-cli/                 CLI and local daemon composition
 crates/runlark-cli/src/application/ application services, command flow, AfterCommit fan-out
 crates/runlark-wasm/                versioned WIT host and package validation
@@ -31,6 +32,8 @@ packages/dsh-plugin/                host bridge, tools, managed DSH profile
 web/                                reusable React UI and FEOD modules mounted through DSH
 wit/                                versioned plugin contracts
 ```
+
+Контракт клиентского протокола описан в [docs/protocol.md](protocol.md) и [ADR 0005](adr/0005-cli-and-json-rpc-server.md); `runlark-protocol` не зависит от остальных крейтов рабочего пространства.
 
 Domain не зависит от storage/runtime/I/O. Файловые базы SQLite открываются с `journal_mode = WAL`, а
 каждое соединение задаёт `synchronous = FULL`, `foreign_keys = ON` и `busy_timeout = 5000`: local

@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "CommandId": {
+      "description": "Non-empty client-generated idempotency identifier for mutating commands.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Receipt returned by every mutating protocol method.\n\nIntentionally omits `deny_unknown_fields` so v1 results can gain fields compatibly.",
+  "properties": {
+    "commandId": {
+      "$ref": "#/$defs/CommandId"
+    },
+    "replayed": {
+      "type": "boolean"
+    },
+    "revision": {
+      "format": "uint64",
+      "maximum": 18446744073709551615,
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "commandId",
+    "replayed"
+  ],
+  "title": "CommandReceipt",
+  "type": "object"
+}

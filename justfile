@@ -83,6 +83,9 @@ check: lint test docs smoke
 style-fix:
     cargo fmt --all
 
+protocol-schema:
+    RUNLARK_UPDATE_SCHEMA=1 cargo test -p runlark-protocol --features schema --test schema_drift
+
 review *args="":
     scripts/wait-sych "$@"
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Structured `error.data` payload for `-32004` unsupported protocol version errors.",
+  "properties": {
+    "supported": {
+      "items": {
+        "format": "uint32",
+        "maximum": 4294967295,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "supported"
+  ],
+  "title": "UnsupportedProtocolVersionData",
+  "type": "object"
+}
