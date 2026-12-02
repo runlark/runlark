@@ -21,6 +21,9 @@ lint-scope:
 lint-size:
     node scripts/file-limit.mjs
 
+lint-kernel:
+    node scripts/kernel-subset.mjs
+
 lint-arch:
     easement check --require-evidence
 
@@ -52,7 +55,7 @@ lint-skills:
     for source in .agents/skills/impeccable/scripts/*.js; do node --check "$source"; done
     node --check .agents/skills/feod/scripts/feod.mjs
 
-lint-fast: lint-scope lint-size lint-files lint-skills
+lint-fast: lint-scope lint-size lint-kernel lint-files lint-skills
     node scripts/rust-pins.mjs
     cargo fmt --all --check
     gitleaks dir . --redact --no-banner

@@ -1,6 +1,6 @@
 use runlark_domain::{
     ArtifactDigest, CommandId, CursorSeq, DecisionId, DomainError, DraftId, ProjectId, QuestionId,
-    RunId, SessionId, TaskId, TransitionError,
+    Revision, RunId, SessionId, TaskId, TransitionError,
 };
 use std::path::PathBuf;
 use thiserror::Error;
@@ -25,6 +25,15 @@ pub enum StorageError {
 
     #[error("Command payload conflict: command {0} exists with differing payload")]
     CommandPayloadConflict(CommandId),
+
+    #[error("Revision mismatch: expected {expected}, actual {actual}")]
+    RevisionMismatch {
+        expected: Revision,
+        actual: Revision,
+    },
+
+    #[error("Command `{0}` has migrated to an application service")]
+    MigratedCommand(&'static str),
 
     #[error("Session not found: {0}")]
     SessionNotFound(SessionId),

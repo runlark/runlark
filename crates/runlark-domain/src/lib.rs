@@ -7,6 +7,7 @@ pub mod decision;
 pub mod error;
 pub mod event;
 pub mod id;
+pub mod kernel;
 pub mod project;
 pub mod state;
 pub mod sync;
@@ -39,6 +40,7 @@ pub use id::{
     InviteId, LeaseEpoch, PluginId, PolicyDigest, ProjectId, QuestionId, Revision, RunId, RunnerId,
     SessionId, StepId, TaskId, Timestamp, UserId, WorkspaceId,
 };
+pub use kernel::{Decider, fold};
 pub use project::{ArtifactKind, ArtifactRef, DEFAULT_MAX_CONCURRENT_RUNS, Project};
 pub use state::{Question, QuestionStatus, Run, RunStatus, Session, SessionStatus};
 pub use sync::{
@@ -52,5 +54,5 @@ pub use transition::{
     DecisionOutcome, RepairScheduleOutcome, RuntimeEvent, StageTransitionOutcome,
     TaskTransitionOutcome, TransitionOutcome, TurnEndStatus, advance_run_stage, apply_decision,
     apply_runtime_event, move_task_stage, record_attempt_and_budget, schedule_repair,
-    start_task_run, transition, update_task_plan,
+    start_task_run, transition,
 };

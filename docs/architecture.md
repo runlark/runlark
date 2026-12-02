@@ -20,14 +20,16 @@ Bootstrap содержит документацию и инструменты п
 Границы создаются вместе с первой реализацией, без пустых crates и фиктивных адаптеров.
 
 ```text
-crates/runlark-domain/    pure types, commands, transitions
-crates/runlark-local/     SQLite writer, journal/outbox, recovery
-crates/runlark-cli/       CLI and local daemon composition
-crates/runlark-wasm/      versioned WIT host and package validation
-crates/runlark-server/    optional collaboration, after solo alpha
-packages/dsh-plugin/     host bridge, tools, managed DSH profile
-web/                    reusable React UI and FEOD modules mounted through DSH
-wit/                    versioned plugin contracts
+crates/runlark-domain/              pure types, commands, events, transitions
+crates/runlark-domain/src/kernel/   Aeneas-extractable pure deciders (Decider, fold)
+crates/runlark-local/               SQLite repositories, writer, journal/outbox, recovery
+crates/runlark-cli/                 CLI and local daemon composition
+crates/runlark-cli/src/application/ application services, command flow, AfterCommit fan-out
+crates/runlark-wasm/                versioned WIT host and package validation
+crates/runlark-server/              optional collaboration, after solo alpha
+packages/dsh-plugin/                host bridge, tools, managed DSH profile
+web/                                reusable React UI and FEOD modules mounted through DSH
+wit/                                versioned plugin contracts
 ```
 
 Domain не зависит от storage/runtime/I/O. Файловые базы SQLite открываются с `journal_mode = WAL`, а
@@ -42,6 +44,29 @@ chat tools используют одну command layer. Авторизация �
 отвергается без записи. Перед применением ожидающих миграций к существующей базе создаётся и
 проверяется (`PRAGMA integrity_check`) резервная копия `VACUUM INTO` в `<data_dir>/backups/` (`0700`
 на каталог, `0600` на файл, хранятся три самые новые копии).
+
+## Тактические строительные блоки (ADR 0002, ADR 0009)
+
+Миграция агрегатов идёт поэтапно через четыре строительных блока, проверяемых `easement`:
+
+- **Decider kernel** (`crates/runlark-domain/src/kernel/`, компонент `runlark-domain-kernel`) —
+  трейт `Decider` (`initial_state`, `decide`, `evolve`) и `fold`. Код ограничен подмножеством Rust,
+  извлекаемым через Charon и Aeneas в Lean 4 (`just lint-kernel`): только `core`/`alloc`/`std`,
+  без внешних crate-ов (`serde`, `thiserror`), `async`, `dyn`, `unsafe`, interior mutability и `while`/`loop`.
+- **Repository** (`crates/runlark-local/src/repository.rs`) — трейт `Repository<D>` с `Loaded<S>`
+  (`Revision(0)` для отсутствующей записи) и сохранением `UPDATE … WHERE … AND revision = ?`,
+  возвращающим типизированный `StorageError::RevisionMismatch { expected, actual }`.
+- **Application service** (`crates/runlark-cli/src/application/`, компонент `runlark-cli-application`) —
+  синхронные функции над `&mut Connection`, исполняющие команду через `command_flow::execute`
+  в одной `IMMEDIATE`-транзакции (журнал идемпотентности -> `load` -> `decide`/`fold` -> `save` ->
+  журнал событий -> запись команды) и единую рассылку после commit (`AfterCommit::committed`).
+  Перевод `AppError` в HTTP выполняется только в `routes/error.rs`.
+- **Process managers** (`crates/runlark-cli/src/process/<name>.rs`, по мере появления сценариев между
+  агрегатами) — реагируют на зафиксированные события, хранят только собственную контрольную точку и
+  вызывают изменения состояния исключительно через application service-ы.
+
+Мигрированный сценарий: обновление плана задачи (solo-путь `POST /api/v1/tasks/{id}/plan` и чат
+`/plan`) проходит через `PlanDecider`, `TaskPlanRepository` и `application::work_planning::update_plan`.
 
 До первого файла или импорта объявить реальные компоненты в `easement.yml`, выполнить
 `easement explain`/`propose` и включить `easement check --require-evidence` в `just check`.
