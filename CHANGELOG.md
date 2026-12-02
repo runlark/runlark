@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 — 2026-12-02
+
 - Docs (#50): документация (`README.md`, `AGENTS.md`, `PRODUCT.md`, `docs/{architecture,development,gates}.md`, `ROADMAP.md`, `.agents/skills/runlark-workflows/SKILL.md`) переписана вокруг 10 ограниченных контекстов `GLOSSARY.md` и решений `docs/adr/0001`–`0009`; удалены устаревшие планы эпохи legacy DSH (#81) — последние версии сохранены в истории: [docs/new-plan.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/new-plan.md) и [docs/dsh-spike.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/dsh-spike.md).
 - Protocol (#68): добавлен крейт `runlark-protocol` с конвертом JSON-RPC 2.0 v1, конечным автоматом рукопожатия (`initialize`/`initialized`), реестром методов, моделью ошибок, типом `Secret`, экспортом JSON Schema и TypeScript (`just protocol-schema`), проверками `schema_drift`/`naming`/`roundtrip` и документацией `docs/protocol.md`.
 - DDD kernel (#51, ADR 0002/0009): добавлены чистый модуль `runlark-domain::kernel` (`Decider`, `fold`, `PlanDecider`) с проверкой Aeneas-подмножества (`just lint-kernel`), порт `Repository<D>` и `TaskPlanRepository` с типизированным `StorageError::RevisionMismatch`, слой `runlark-cli::application` (`command_flow::execute`, `AfterCommit`, `AppError`, `work_planning::update_plan`) и границы `easement` (`runlark-domain-kernel`, `runlark-cli-application`); solo-обновление плана задачи в HTTP и чате переведено на новый контур со старой идемпотентностью `board_commands` и live-уведомлением подписчиков, устаревшие `update_task_plan` и `BoardStore::exec_update_plan` удалены.
