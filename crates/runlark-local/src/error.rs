@@ -2,6 +2,7 @@ use runlark_domain::{
     ArtifactDigest, CommandId, CursorSeq, DecisionId, DomainError, DraftId, ProjectId, QuestionId,
     RunId, SessionId, TaskId, TransitionError,
 };
+use std::path::PathBuf;
 use thiserror::Error;
 
 /// Storage and persistence errors for local `SQLite` and CAS operations.
@@ -64,6 +65,27 @@ pub enum StorageError {
         expected: String,
         actual: String,
     },
+
+    #[error(
+        "database schema version {database_max} is newer than binary maximum {binary_max}; run a matching build or restore a backup"
+    )]
+    SchemaFromNewerBuild { database_max: i64, binary_max: i64 },
+
+    #[error(
+        "schema migration {version} checksum differs from this binary's SQL; run the matching build or restore a backup"
+    )]
+    SchemaMigrationChanged { version: i64 },
+
+    #[error(
+        "schema migrations out of order: missing {missing:?} before applied version {applied_after}; run a matching build or restore a backup"
+    )]
+    SchemaMigrationsOutOfOrder {
+        missing: Vec<i64>,
+        applied_after: i64,
+    },
+
+    #[error("pre-migration backup failed at {}: {reason}", path.display())]
+    BackupFailed { path: PathBuf, reason: String },
 
     #[error("Invalid storage state: {0}")]
     InvalidState(String),
