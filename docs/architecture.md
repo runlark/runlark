@@ -32,10 +32,18 @@ web/                                reusable React UI and FEOD modules mounted t
 wit/                                versioned plugin contracts
 ```
 
-Domain не зависит от storage/runtime/I/O. Local writer атомарно сохраняет переход, журнал и outbox;
-внешние effects выполняются после commit. CLI, UI и chat tools используют одну command layer.
-Авторизация проверяется на границе и перед внешним действием. Decisions и publish ожидают
-конкретную ревизию результата. Unknown delivery не повторяется с новой identity.
+Domain не зависит от storage/runtime/I/O. Файловые базы SQLite открываются с `journal_mode = WAL`, а
+каждое соединение задаёт `synchronous = FULL`, `foreign_keys = ON` и `busy_timeout = 5000`: local
+writer атомарно фиксирует переход, журнал и outbox на диске до запуска внешних effects. CLI, UI и
+chat tools используют одну command layer. Авторизация проверяется на границе и перед внешним
+действием. Decisions и publish ожидают конкретную ревизию результата. Unknown delivery не
+повторяется с новой identity.
+
+При запуске `runlark-local` проверяет, что применённые миграции `schema_migrations` образуют точный
+префикс встроенного списка с совпадающими SHA-256 контрольными суммами SQL; несовместимая база
+отвергается без записи. Перед применением ожидающих миграций к существующей базе создаётся и
+проверяется (`PRAGMA integrity_check`) резервная копия `VACUUM INTO` в `<data_dir>/backups/` (`0700`
+на каталог, `0600` на файл, хранятся три самые новые копии).
 
 ## Тактические строительные блоки (ADR 0002, ADR 0009)
 

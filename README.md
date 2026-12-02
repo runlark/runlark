@@ -18,6 +18,7 @@
 - [Архитектура и границы](docs/architecture.md)
 - [План поставки и критерии](ROADMAP.md)
 - [Разработка](docs/development.md) и [гейты](docs/gates.md)
+- [Безопасность](SECURITY.md) и [вклад в проект](CONTRIBUTING.md)
 - [Исходный новый план](docs/new-plan.md)
 - [Сохранённый визуальный контракт](web/DESIGN.md)
 - [Переключение legacy и внешних интеграций](docs/migration.md)

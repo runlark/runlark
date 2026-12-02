@@ -1,6 +1,12 @@
+Closes #
+
 ## Change and reason
 
 Explain the consumer-visible result and why this is the smallest complete change.
+
+## Acceptance Criteria
+
+- [ ] Criterion — test, command or output that proves it.
 
 ## Verification
 

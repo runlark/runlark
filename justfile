@@ -56,6 +56,7 @@ lint-skills:
     node --check .agents/skills/feod/scripts/feod.mjs
 
 lint-fast: lint-scope lint-size lint-kernel lint-files lint-skills
+    node scripts/rust-pins.mjs
     cargo fmt --all --check
     gitleaks dir . --redact --no-banner
 
