@@ -36,6 +36,21 @@ configured remote проверяется вся достижимая истор�
 Проверка формата не определяет семантическую корректность выбранного типа и не заменяет review.
 Как и другие локальные hooks, она требует установленного `core.hooksPath`; отключать её нельзя.
 
+## Rust-зависимости
+
+Каждая реестровая зависимость каждого крейта workspace (включая `dev-dependencies`,
+`build-dependencies` и `target.*`) объявляется один раз в `[workspace.dependencies]` корневого
+`Cargo.toml` с точной версией `=x.y.z` (или `=x.y.z-prerelease`) и наследуется в крейтах-участниках
+через `.workspace = true`. Каждая git-зависимость указывает `rev` из 40 шестнадцатеричных символов в нижнем регистре (без
+`branch` и `tag`); локальные path-зависимости крейтов workspace не подпадают под правило. Скрипт
+`scripts/rust-pins.mjs` проверяет это офлайн в `just lint-fast` (и `just lint` / `just check`).
+
+Чтобы повысить версию закреплённого крейта:
+
+1. Измените `=x.y.z` в `[workspace.dependencies]` корневого `Cargo.toml`.
+2. Выполните `cargo update -p <crate> --precise <x.y.z>`.
+3. Закоммитьте обновлённый `Cargo.lock` вместе с `Cargo.toml`.
+
 Сначала читать [PRODUCT](../PRODUCT.md), [архитектуру](architecture.md), [ROADMAP](../ROADMAP.md)
 и применимый `.agents/skills/*/SKILL.md`. Имплементации сейчас нет; команды продукта из нового
 плана пока не существуют. Дизайн-контракт сохранён в [web/DESIGN.md](../web/DESIGN.md).
