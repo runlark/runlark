@@ -10,11 +10,13 @@ production changes or destructive operations.
 
 ## Read first
 
-Read [README](README.md), [PRODUCT](PRODUCT.md), [architecture](docs/architecture.md),
-[development](docs/development.md), [gates](docs/gates.md) and [ROADMAP](ROADMAP.md).
-The [new plan](docs/new-plan.md) defines the reset direction. This repository initially contains
-only the plan and development gates. Never describe planned DSH/Rust/SQLite/WASM behavior as implemented.
-Legacy history and ADR live in `runlark-lagacy`; do not rewrite or import their obsolete runtime assumptions.
+Read [README](README.md), [GLOSSARY](GLOSSARY.md), [ADRs 0001–0009](docs/adr/), [PRODUCT](PRODUCT.md),
+[architecture](docs/architecture.md), [development](docs/development.md), [gates](docs/gates.md) and
+[ROADMAP](ROADMAP.md). The ADRs in `docs/adr/` and the reset epics define the target direction; A0–A2 code
+exists on `main` and is being migrated incrementally ([ADR 0002](docs/adr/0002-tactical-ddd-strangler.md), #51).
+Separate implemented behaviour from decided-not-built work (cite ADR + issue) and from legacy code
+scheduled for removal (legacy DSH in #81; `web/` in #103). Legacy history and old ADRs live in
+`runlark-lagacy`; do not rewrite or import their obsolete runtime assumptions.
 
 ## Skills
 
@@ -23,21 +25,19 @@ Read the matching `.agents/skills/*/SKILL.md` before changing its area:
 - `runlark-development`: every implementation, fix, refactor or dependency decision.
 - `runlark-review`: CI, GitHub, reviews and delivery. Sych is mandatory for this repo's changes.
 - `runlark-rust`: Rust code/contracts/dependencies, pinned stable toolchain and Google Rust style.
-- `runlark-workflows`: domain, storage, adapters, ownership, authorization, budgets and approvals.
-  Interpret references to old Temporal/PostgreSQL runtime as legacy-specific; new local storage is SQLite.
-- `easement`: new files/imports and architecture verification. Before product source, declare actual
-  components and run `easement explain`/`propose`; keep strict `--require-evidence` in `just check`.
-- `impeccable`: every UI/UX change or review; context once/session, matching playbook and craft floor
-  before editing, desktop/mobile rendered exercises and detect before delivery.
-- `modern-web-guidance`: search its guides before HTML/CSS/browser JavaScript.
-- `feod`: frontend boundaries and public APIs; create the new project's profile before frontend source.
-- `reatom`, `reatom-async`: v1001 state, forms, async; `reatom-review` for review and
-  `reatom-api-design` before helpers. React/Mantine adapters and props-only presentation stay selected.
-  Do not adopt the separate `@reatom/jsx` renderer or migrate routing from generic examples.
+- `runlark-workflows`: domain, storage, adapters, ownership, authorization, budgets and decisions.
+  Interpret references to old Temporal/PostgreSQL solo runtime as legacy-specific; local storage is SQLite.
+- `easement`: new files/imports and architecture verification. Run `easement explain`/`propose` before
+  adding files or cross-component imports; keep strict `--require-evidence` in `just check`.
+- `impeccable`: UI/UX design or review, including the native GPUI design contract ([ADR 0007](docs/adr/0007-native-ui-on-gpui.md), #98, #99) and any `web/` maintenance before #103.
+- `modern-web-guidance`, `feod`, `reatom`, `reatom-async`, `reatom-review`, `reatom-api-design`:
+  scoped strictly to legacy `web/` maintenance until `web/` is retired in #103 (keep React/Mantine
+  adapters and props-only presentation there; never adopt `@reatom/jsx`).
 
-[web/DESIGN.md](web/DESIGN.md) is the preserved visual contract. No UI implementation is shipped yet.
+`web/` shipped in A1/A2 on top of legacy DSH (#81) and is retired in #103; the visual contract is being
+rewritten for the native GPUI client ([ADR 0007](docs/adr/0007-native-ui-on-gpui.md), #99).
 No architecture policy is loosened to make a check pass. New declarations must describe the selected
-new product and land with evidence, not grant speculative future imports.
+product and land with evidence, not grant speculative future imports.
 
 ## Change flow
 
@@ -79,7 +79,8 @@ Initial empty-repository seed is the sole unavoidable main bootstrap; all substa
   No legacy debt baseline. Generated/vendored exemptions require genuine provenance.
 - ADRs, easement policy/baseline and gate debt exceptions change only at the owner's direct request.
   This reset authorizes the new architecture's initial declarations, not later policy bypasses.
-- DSH, Wasmtime and external API claims require official, version-bound evidence before use.
+- ACP, harnesses, provider quota APIs ([ADR 0006](docs/adr/0006-agents-over-acp.md), #76, #80), Wasmtime
+  and external API claims require official, version-bound evidence before use.
 - Sych remains standalone. Do not open its DB, embed its engine, or change reviewer image/models/
   budgets/policy to make a review green. App keys and provider credentials stay outside Actions.
 - The new `runlark/runlark` repository is public; legacy remains private. All Actions jobs use

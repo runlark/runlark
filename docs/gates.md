@@ -1,74 +1,69 @@
 # Гейты разработки
 
-Разработка нового Runlark сохраняет строгую проверку независимо от того, что Sych в самом
-продукте станет необязательным reviewer.
+Разработка Runlark проверяется единым строгим гейтом независимо от того, какие проверки объявляет
+отдельный пакет `Workflow` внутри продукта.
 
 ## Исполняется сейчас
 
-`mise exec -- just check` — общий локальный, pre-push и CI gate:
+`mise exec -- just check` — единый локальный, `pre-push` и CI-гейт (`check: lint test docs smoke`),
+включающий ровно следующие рецепты из `justfile`:
 
-- `lint-fast`: быстрые офлайн-проверки pre-commit (входят также в `just lint` и `just check`:
-  `lint-scope`, `lint-size`, `scripts/rust-pins.mjs` для точных версий `=x.y.z`, наследования
-  `.workspace = true` включая `dev-`/`build-`/`target.*` и 40-hex `rev` у git-зависимостей Rust,
-  `cargo fmt --all --check`, `lint-files`, `lint-skills`, redacted Gitleaks).
-- `lint-scope`: продуктовые исходники запрещены до интеграции их настоящих гейтов.
-- `lint-size`: существующий проверенный индексный лимит 20 000 байт; legacy baseline не перенесён.
-- `lint-files`: Oxfmt, Markdown, TOML, EditorConfig, shell, actions, offline workflow security,
-  typos, just formatting и offline local links/fragments.
-- `lint-skills`: синтаксис сохранённых launchers и browser scripts.
-- `security`: npm audit (low и выше).
-- `test`: настоящие behavioral regressions file-limit и source-admission на временных Git repo.
+- `lint` (`lint-fast`, `lint-arch`, `lint-rust`, `lint-ui`, `security`):
+  - `lint-fast` (также исполняется в `pre-commit` без сети):
+    - `lint-scope`: `scripts/bootstrap-scope.mjs` блокирует неподключённые языки исходников (переводится
+      на явный список языков при выводе фронтенд-гейтов в #92).
+    - `lint-size`: `scripts/file-limit.mjs` удерживает каждый рукописный файл в индексе Git в пределах
+      20 000 байт без долгового baseline.
+    - `lint-kernel`: `scripts/kernel-subset.mjs` проверяет подмножество Rust для decider-ядра `crates/runlark-domain/src/kernel/**` ([ADR 0009](adr/0009-deciders-are-proved-in-lean.md)).
+    - `lint-files`: `oxfmt --check`, `markdownlint-cli2`, `taplo fmt --check`, `editorconfig-checker`,
+      `shfmt`, `shellcheck`, `actionlint`, `zizmor --offline --pedantic`, `typos`,
+      `just --fmt --check --unstable` и офлайн-проверка ссылок и якорей `lychee --offline --include-fragments`.
+    - `lint-skills`: проверка синтаксиса скриптов в `.agents/skills/{impeccable,feod}`.
+    - плюс `scripts/rust-pins.mjs` (точные версии `=x.y.z`, наследование `.workspace = true` включая `dev-`/`build-`/`target.*` и 40-hex `rev` без `branch`/`tag` у git-зависимостей Rust), `cargo fmt --all --check` и `gitleaks dir . --redact --no-banner`.
+  - `lint-arch`: `easement check --require-evidence` по `easement.yml`.
+  - `lint-rust`: один прогон `cargo clippy --workspace --all-targets --all-features --message-format=json -- -D warnings`
+    с записью в `.reports/clippy.json`, `cargo machete` и `cargo deny check`.
+  - `lint-ui`: `scripts/lint-ui.mjs` — строгий TypeScript (включая сгенерированные типы `crates/runlark-protocol/schema/ts` из [docs/protocol.md](protocol.md)), Oxlint (React hooks, a11y, FEOD) и Impeccable
+    detect для выводимого `web/` (#103) и legacy DSH-плагина (до #81).
+  - `security`: `scripts/npm-audit.mjs` (`npm audit` уровня low и выше).
+- `test`: поведенческие тесты `scripts/*.test.mjs`, тесты legacy DSH-плагина `packages/dsh-plugin/test/*.test.ts` (до #81) и `cargo test --workspace --all-targets --all-features` поверх реального PostgreSQL (`scripts/with-test-postgres.mjs`), включая проверку отсутствия дрейфа схем `runlark-protocol` (`schema_drift`, `naming`, `roundtrip`), тесты SQLite и WASM-валидатора `manifest.json` / WIT.
+- `docs`: `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`.
+- `smoke`: `node scripts/with-test-postgres.mjs node scripts/smoke.mjs` — сквозной многопроцессный прогон
+  демона, SQLite, PostgreSQL-сервера `runlark-server` и прежнего UI/моста (заменяется smoke-проверками
+  протокола и ACP по [ADR 0005](adr/0005-cli-and-json-rpc-server.md) и [ADR 0006](adr/0006-agents-over-acp.md) в #78, #81, #93 и #103).
 
-Pre-commit запускает офлайн-гейт `just lint-fast`; commit-msg требует Conventional Commits.
-Pre-push очищает exported Git environment, проверяет сообщения всех новых отправляемых коммитов
-по каждому ref и запускает полный `just check`. Существующая опубликованная история исключается
-по remote-tracking refs и прежним remote OID; перед новой веткой требуется fetch.
-`scripts/setup` включает tracked hooks и ставит pinned dependencies.
-Допустимые типы и примеры — в [разработке](development.md#conventional-commits).
-Изменение политик не заменяет исправление обнаруженного дефекта.
+Хуки `.githooks` включаются через `scripts/setup`: `pre-commit` запускает `just lint-fast`, `commit-msg`
+требует [Conventional Commits](development.md#conventional-commits), а `pre-push` очищает экспортированные
+переменные Git, проверяет сообщения всех новых неопубликованных коммитов в каждом отправляемом ref (перед
+отправкой новой ветки нужен `git fetch origin`) и запускает полный `just check`. Изменение политик не
+заменяет исправление обнаруженного дефекта.
 
-## Вместе с первой реализацией
+## Ещё не подключено
 
-Scope guard снимается для языка только тем же PR, который подключает соответствующие проверки:
+Следующие проверки запланированы решениями перезапуска, но ещё не входят в `just check`:
 
-| Область       | Требуемые проверки                                                                                                                                                                                                                                             |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rust          | pinned stable toolchain; workspace lints (forbid unsafe, deny unused must-use, Clippy all/pedantic with -D warnings); rustfmt; cargo-machete; sych-style; cargo deny; committed lockfile; all-target/all-feature build, tests, rustdoc; реальный process smoke |
-| Architecture  | owner-declared `easement.yml`, pure domain, no I/O in transitions/transactions, require-evidence indexers, policy examples, no baseline debt                                                                                                                   |
-| DSH/React     | pinned verified DSH; TypeScript strict; Oxlint React/hooks/accessibility; FEOD public APIs and layout/architecture tests; Reatom/Form rules; desktop/mobile rendered scenarios; Impeccable detect                                                              |
-| Contracts     | generated types и drift check для выбранного versioned command/event contract; WIT compatibility/package validator tests                                                                                                                                       |
-| Storage       | все новые migrations linted; transaction/restart/dedup/conflict tests на настоящей SQLite; real PostgreSQL tests при появлении server                                                                                                                          |
-| Containers    | digest pins, Hadolint, реальные limits/egress/credentials/isolation scenarios для отдельного container-профиля                                                                                                                                                 |
-| State machine | observable transition/failure tests; legacy Lean model не считается доказательством новой модели, перенос proof/equivalence gates после адаптации                                                                                                              |
-
-`rust-toolchain.toml`, `rustfmt.toml` и `deny.toml` сохраняют старые стандарты, но отсутствие
-Cargo workspace не выдаётся за Rust validation. Legacy API, Temporal histories, migrations
-0001–0024 exceptions, container smoke и Lean model относятся к старой реализации.
+- **Совместимость протокола между релизами:** проверка аддитивности изменений `crates/runlark-protocol/schema/` относительно последнего тега релиза ([ADR 0005](adr/0005-cli-and-json-rpc-server.md), #96).
+- **Профили и проверки песочницы (`Sandbox`):** обязательные проверки изоляции команд, файловой системы и
+  сетевого egress для `Harness` и `Check`, а также air-gapped проверки Containerfile
+  ([ADR 0001](adr/0001-honest-agent-threat-model.md), #44, #131, #132, #156).
+- **Формальные доказательства decider-ядра:** извлечение decider-функций в Lean 4 через Aeneas с доказательством трёх инвариантов (#133) и мутационная проверка доказательств (#134) ([ADR 0009](adr/0009-deciders-are-proved-in-lean.md)).
 
 ## GitHub и Sych
 
 `CI / check` и `Sych / sych` работают на стандартных GitHub-hosted `ubuntu-24.04`.
-Новый `runlark/runlark` публичный; CI не требует личных self-hosted runners или ARC registration.
-Actions pinned по SHA; read-only permissions; checkout не сохраняет credentials;
-`pull_request_target` не используется. CI и ожидание Sych — отдельные workflows.
+Репозиторий `runlark/runlark` публичный; CI не требует личных self-hosted runners или ARC-регистрации.
+Actions закреплены по SHA; права workflow — только на чтение; `actions/checkout` не сохраняет учётные
+данные; `pull_request_target` не используется. CI и ожидание Sych — отдельные workflows.
 
-`just lint-rust` запускает `cargo clippy` один раз с `--message-format=json -- -D warnings`,
-пишет поток Cargo JSON диагностики в `.reports/clippy.json` и печатает `message.rendered` через
-`jq`, сохраняя код возврата Clippy за счёт `pipefail`. `scripts/ci-check` инициализирует пустой
-`.reports/clippy.json` до `just check` (чтобы падение более раннего гейта не ломало выгрузку
-артефакта) и сохраняет реальный exit code, tested checkout SHA (включая merge checkout) и
-сведения о toolchain/target в `sych-reports` (`outcomes.json`, `sych-ci.json`, `clippy.json`) без
-повторного запуска Clippy. Missing evidence остаётся missing.
+`scripts/ci-check` инициализирует пустой `.reports/clippy.json` до запуска `just check` (чтобы падение
+раннего шага не ломало выгрузку артефакта) и записывает фактический код возврата, проверенный SHA checkout
+(включая merge-коммит PR) и метаданные toolchain/target в артефакт `sych-reports` (`outcomes.json`,
+`sych-ci.json`, `clippy.json`) без повторного запуска Clippy. Отсутствующие доказательства остаются явно
+отсутствующими; `continue-on-error` на `upload-artifact` не затирает код возврата основного гейта.
 
-Существующий upload-artifact `continue-on-error` сохранён: ошибка storage quota видна Sych
-как missing evidence и не подменяет exit code основного gate.
-
-`main` требует PR, актуальную ветку, `check` и `sych`; force push и deletion запрещены.
-После каждого push — дождаться CI и `scripts/wait-sych` на точном current head, прочитать
-все findings, UNKNOWN и coverage gaps. Наличие summary не означает approval.
-Ожидаемый автор summary — `runlark-sych-reviewer[bot]`, отдельный приватный GitHub App
-организации `runlark`. Чужой bot или summary старого head не принимается.
-Нельзя менять reviewer image/models/budgets ради зелёного результата.
-
-Файлы workflow не доказывают Sych admission. Реальные проверки App installation, server
-allowlist, hosted execution и GitHub ruleset перечислены в [migration](migration.md).
+Ветка `main` требует PR, актуальную базовую ветку, зелёные `check` и `sych`; force-push и удаление ветки
+запрещены. После каждого push дождитесь CI и `scripts/wait-sych` на точном текущем head и разберите все
+findings, `UNKNOWN` и пробелы покрытия. Наличие сводки от `runlark-sych-reviewer[bot]` не означает
+автоматического одобрения; сводка старого head или чужого бота не принимается. Менять образ, модели или
+бюджеты ревьюера ради зелёного статуса запрещено. Проверки установки GitHub App и ruleset задокументированы
+в [migration](migration.md).
