@@ -3,6 +3,7 @@ resolver = "3"
 members = [
   "crates/runlark-domain",
   "crates/runlark-local",
+  "crates/runlark-protocol",
   "crates/runlark-wasm",
   "crates/runlark-cli",
   "crates/runlark-server",
@@ -27,12 +28,16 @@ wildcard_imports = "deny"
 [workspace.dependencies]
 runlark-domain = { path = "crates/runlark-domain", version = "0.1.0" }
 runlark-local = { path = "crates/runlark-local", version = "0.1.0" }
+runlark-protocol = { path = "crates/runlark-protocol", version = "0.1.0" }
 runlark-wasm = { path = "crates/runlark-wasm", version = "0.1.0" }
 runlark-cli = { path = "crates/runlark-cli", version = "0.1.0" }
 
+schemars = { version = "=1.2.3", features = ["raw_value"] }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_path_to_error = "=0.1.20"
 thiserror = "=2.0.21"
+ts-rs = "=12.0.1"
 uuid = { version = "=1.29.3", features = ["v4", "serde"] }
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }

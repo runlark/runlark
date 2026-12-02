@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "MethodDirection": {
+      "description": "Direction of a JSON-RPC 2.0 message on the connection.",
+      "enum": [
+        "clientRequest",
+        "clientNotification",
+        "serverRequest",
+        "serverNotification"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Owned schema representation of [`MethodDescriptor`] for JSON Schema / TypeScript export.",
+  "properties": {
+    "direction": {
+      "$ref": "#/$defs/MethodDirection"
+    },
+    "experimental": {
+      "type": "boolean"
+    },
+    "method": {
+      "type": "string"
+    },
+    "paramsType": {
+      "type": "string"
+    },
+    "resultType": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "method",
+    "direction",
+    "paramsType",
+    "experimental"
+  ],
+  "title": "MethodMetadata",
+  "type": "object"
+}

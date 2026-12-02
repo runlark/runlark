@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Per-connection capability opt-ins declared by the client during `initialize`.",
+  "properties": {
+    "experimentalApi": {
+      "default": false,
+      "type": "boolean"
+    },
+    "optOutNotificationMethods": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "title": "ClientCapabilities",
+  "type": "object"
+}

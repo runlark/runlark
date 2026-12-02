@@ -14,18 +14,19 @@
       на явный список языков при выводе фронтенд-гейтов в #92).
     - `lint-size`: `scripts/file-limit.mjs` удерживает каждый рукописный файл в индексе Git в пределах
       20 000 байт без долгового baseline.
+    - `lint-kernel`: `scripts/kernel-subset.mjs` проверяет подмножество Rust для decider-ядра `crates/runlark-domain/src/kernel/**` ([ADR 0009](adr/0009-deciders-are-proved-in-lean.md)).
     - `lint-files`: `oxfmt --check`, `markdownlint-cli2`, `taplo fmt --check`, `editorconfig-checker`,
       `shfmt`, `shellcheck`, `actionlint`, `zizmor --offline --pedantic`, `typos`,
       `just --fmt --check --unstable` и офлайн-проверка ссылок и якорей `lychee --offline --include-fragments`.
     - `lint-skills`: проверка синтаксиса скриптов в `.agents/skills/{impeccable,feod}`.
-    - плюс `cargo fmt --all --check` и `gitleaks dir . --redact --no-banner`.
+    - плюс `scripts/rust-pins.mjs` (точные версии `=x.y.z`, наследование `.workspace = true` включая `dev-`/`build-`/`target.*` и 40-hex `rev` без `branch`/`tag` у git-зависимостей Rust), `cargo fmt --all --check` и `gitleaks dir . --redact --no-banner`.
   - `lint-arch`: `easement check --require-evidence` по `easement.yml`.
   - `lint-rust`: один прогон `cargo clippy --workspace --all-targets --all-features --message-format=json -- -D warnings`
     с записью в `.reports/clippy.json`, `cargo machete` и `cargo deny check`.
-  - `lint-ui`: `scripts/lint-ui.mjs` — строгий TypeScript, Oxlint (React hooks, a11y, FEOD) и Impeccable
+  - `lint-ui`: `scripts/lint-ui.mjs` — строгий TypeScript (включая сгенерированные типы `crates/runlark-protocol/schema/ts` из [docs/protocol.md](protocol.md)), Oxlint (React hooks, a11y, FEOD) и Impeccable
     detect для выводимого `web/` (#103) и legacy DSH-плагина (до #81).
   - `security`: `scripts/npm-audit.mjs` (`npm audit` уровня low и выше).
-- `test`: поведенческие тесты `scripts/*.test.mjs`, тесты legacy DSH-плагина `packages/dsh-plugin/test/*.test.ts` (до #81) и `cargo test --workspace --all-targets --all-features` поверх реального PostgreSQL (`scripts/with-test-postgres.mjs`), включая тесты SQLite и WASM-валидатора `manifest.json` / WIT.
+- `test`: поведенческие тесты `scripts/*.test.mjs`, тесты legacy DSH-плагина `packages/dsh-plugin/test/*.test.ts` (до #81) и `cargo test --workspace --all-targets --all-features` поверх реального PostgreSQL (`scripts/with-test-postgres.mjs`), включая проверку отсутствия дрейфа схем `runlark-protocol` (`schema_drift`, `naming`, `roundtrip`), тесты SQLite и WASM-валидатора `manifest.json` / WIT.
 - `docs`: `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`.
 - `smoke`: `node scripts/with-test-postgres.mjs node scripts/smoke.mjs` — сквозной многопроцессный прогон
   демона, SQLite, PostgreSQL-сервера `runlark-server` и прежнего UI/моста (заменяется smoke-проверками
@@ -41,11 +42,11 @@
 
 Следующие проверки запланированы решениями перезапуска, но ещё не входят в `just check`:
 
-- **Кодогенерация и проверка дрейфа протокола:** экспорт JSON Schema и TypeScript из Rust-типов `runlark-protocol` (JSON-RPC 2.0) и автоматическая проверка отсутствия расхождений ([ADR 0005](adr/0005-cli-and-json-rpc-server.md), #68).
+- **Совместимость протокола между релизами:** проверка аддитивности изменений `crates/runlark-protocol/schema/` относительно последнего тега релиза ([ADR 0005](adr/0005-cli-and-json-rpc-server.md), #96).
 - **Профили и проверки песочницы (`Sandbox`):** обязательные проверки изоляции команд, файловой системы и
   сетевого egress для `Harness` и `Check`, а также air-gapped проверки Containerfile
   ([ADR 0001](adr/0001-honest-agent-threat-model.md), #44, #131, #132, #156).
-- **Формальные доказательства decider-ядра:** проверка подмножества Rust для ядра (`lint-kernel`, #51), извлечение decider-функций в Lean 4 через Aeneas с доказательством трёх инвариантов (#133) и мутационная проверка доказательств (#134) ([ADR 0009](adr/0009-deciders-are-proved-in-lean.md)).
+- **Формальные доказательства decider-ядра:** извлечение decider-функций в Lean 4 через Aeneas с доказательством трёх инвариантов (#133) и мутационная проверка доказательств (#134) ([ADR 0009](adr/0009-deciders-are-proved-in-lean.md)).
 
 ## GitHub и Sych
 

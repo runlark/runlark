@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "ClientCapabilities": {
+      "additionalProperties": false,
+      "description": "Per-connection capability opt-ins declared by the client during `initialize`.",
+      "properties": {
+        "experimentalApi": {
+          "default": false,
+          "type": "boolean"
+        },
+        "optOutNotificationMethods": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "ClientInfo": {
+      "additionalProperties": false,
+      "description": "Client metadata sent during `initialize`.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Parameters for the `initialize` lifecycle request.",
+  "properties": {
+    "capabilities": {
+      "$ref": "#/$defs/ClientCapabilities",
+      "default": {
+        "experimentalApi": false,
+        "optOutNotificationMethods": []
+      }
+    },
+    "clientInfo": {
+      "$ref": "#/$defs/ClientInfo"
+    },
+    "protocolVersion": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "clientInfo"
+  ],
+  "title": "InitializeParams",
+  "type": "object"
+}

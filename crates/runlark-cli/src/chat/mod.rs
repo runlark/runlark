@@ -61,7 +61,7 @@ pub async fn dispatch_chat_command(
             task_ops::exec_move_task(state, req, &task_id, stage).await
         }
         runlark_domain::ParsedChatCommand::UpdatePlan { task_id, plan_text } => {
-            task_ops::exec_update_plan(state, req, &task_id, plan_text).await
+            task_ops::update_plan(&state, req, &task_id, plan_text).await
         }
         runlark_domain::ParsedChatCommand::ApprovePlan { task_id, comment } => {
             task_ops::exec_approve_plan(&state, &task_id, comment).await

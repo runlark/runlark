@@ -189,6 +189,11 @@ _Avoid_: evidence, PR artifact
 
 ## Commands
 
+**Protocol**:
+The JSON-RPC 2.0 language every client uses to talk to the daemon: requests, notifications and server
+requests. RU: «Протокол».
+_Avoid_: API, REST, endpoint
+
 **Command**:
 A request to change Runlark's state, with a stable ID and an immutable body. The same ID with a
 different body is a conflict; repeating a command returns its original result.

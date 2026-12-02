@@ -7,6 +7,7 @@
 *.ttf binary
 Cargo.lock linguist-generated=true
 package-lock.json linguist-generated=true
+crates/runlark-protocol/schema/** linguist-generated=true
 *.cmd text eol=crlf
 .agents/skills/impeccable/** linguist-vendored=true
 .agents/skills/feod/** linguist-vendored=true

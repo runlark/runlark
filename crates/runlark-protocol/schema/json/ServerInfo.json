@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Server identity returned by `initialize`.\n\nIntentionally omits `deny_unknown_fields` so v1 server metadata can gain fields compatibly.",
+  "properties": {
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "version"
+  ],
+  "title": "ServerInfo",
+  "type": "object"
+}
