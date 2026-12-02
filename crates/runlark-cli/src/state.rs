@@ -1,17 +1,10 @@
+pub use crate::application::{AfterCommit, StreamEventNotification};
 use crate::verification::VerificationService;
 use runlark_local::{ArtifactCasStore, Connection, StorageError, StoredEvent, open_sqlite};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, Notify, broadcast, watch};
-
-/// Notification emitted whenever new run events are persisted to `SQLite`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StreamEventNotification {
-    pub session_id: String,
-    pub run_id: String,
-    pub seq: u64,
-}
 
 #[derive(Clone)]
 pub struct AppState {
@@ -26,6 +19,7 @@ pub struct AppState {
     pub scheduler_admit_lock: Arc<Mutex<()>>,
     pub runner_flush_lock: Arc<Mutex<()>>,
     pub event_tx: broadcast::Sender<StreamEventNotification>,
+    pub after_commit: AfterCommit,
     pub shutdown_tx: watch::Sender<bool>,
     pub verification: VerificationService,
     pub project_check_command: Option<String>,
@@ -52,6 +46,15 @@ impl AppState {
             .to_path_buf();
         let (event_tx, _) = broadcast::channel(256);
         let (shutdown_tx, _) = watch::channel(false);
+        let outbox_notify = Arc::new(Notify::new());
+        let dsh_notify = Arc::new(Notify::new());
+        let scheduler_notify = Arc::new(Notify::new());
+        let after_commit = AfterCommit::new(
+            event_tx.clone(),
+            Arc::clone(&outbox_notify),
+            Arc::clone(&dsh_notify),
+            Arc::clone(&scheduler_notify),
+        );
         let project_check_command = std::env::var("RUNLARK_PROJECT_CHECK")
             .ok()
             .map(|s| s.trim().to_string())
@@ -60,14 +63,15 @@ impl AppState {
             db_path,
             data_dir,
             start_time: Arc::new(Instant::now()),
-            outbox_notify: Arc::new(Notify::new()),
-            dsh_notify: Arc::new(Notify::new()),
-            scheduler_notify: Arc::new(Notify::new()),
+            outbox_notify,
+            dsh_notify,
+            scheduler_notify,
             team_sync_notify: Arc::new(Notify::new()),
             runner_notify: Arc::new(Notify::new()),
             scheduler_admit_lock: Arc::new(Mutex::new(())),
             runner_flush_lock: Arc::new(Mutex::new(())),
             event_tx,
+            after_commit,
             shutdown_tx,
             verification,
             project_check_command,

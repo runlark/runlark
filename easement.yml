@@ -11,8 +11,14 @@ exclude:
   - "web/.impeccable/**"
 
 components:
+  runlark-domain-kernel:
+    in: crates/runlark-domain/src/kernel/**
+    priority: 1
+    because: "Pure Aeneas-extractable decider kernel; zero external crates or outer domain dependencies"
+
   runlark-domain:
     in: crates/runlark-domain/**
+    except: crates/runlark-domain/src/kernel/**
     because: "Pure domain logic, state machines, commands and events; zero external I/O or DB"
 
   runlark-local:
@@ -23,8 +29,14 @@ components:
     in: crates/runlark-protocol/**
     because: "JSON-RPC 2.0 wire protocol DTOs, handshake state machine, method registry and schema generator; depends on no workspace crate"
 
+  runlark-cli-application:
+    in: crates/runlark-cli/src/application/**
+    priority: 1
+    because: "Daemon application services, transactional command flow and post-commit fan-out"
+
   runlark-cli:
     in: crates/runlark-cli/**
+    except: crates/runlark-cli/src/application/**
     because: "CLI interface and local daemon process, managing session lifecycle and IPC/HTTP endpoints"
 
   runlark-wasm:
@@ -102,8 +114,10 @@ components:
 
 layers:
   - runlark-cli
+  - runlark-cli-application
   - runlark-local
   - runlark-domain
+  - runlark-domain-kernel
 
 forbid_external:
   - name: "@mantine"
@@ -125,6 +139,25 @@ forbid_external:
     because: "WAT assembly is encapsulated in crates/runlark-wasm"
 
 rules:
+  runlark-domain-kernel:
+    may_depend_on: []
+    forbid_external:
+      - name: serde
+        because: "Kernel stays free of serde so Aeneas can extract deciders; map serde shapes outside kernel/"
+      - name: thiserror
+        because: "Kernel stays free of proc-macro error derives so Aeneas can extract deciders"
+      - name: tokio
+        because: "Kernel is pure and synchronous: no async runtime or I/O"
+      - name: rusqlite
+        because: "Kernel is pure: no database dependencies"
+      - name: reqwest
+        because: "Kernel is pure: no HTTP networking"
+      - name: tokio-postgres
+        because: "Kernel is pure: no PostgreSQL dependencies"
+      - name: deadpool-postgres
+        because: "Kernel is pure: no PostgreSQL pool dependencies"
+    because: "Decider kernel depends on no project component and only core/alloc/std"
+
   runlark-domain:
     forbid_external:
       - name: tokio
@@ -158,6 +191,20 @@ rules:
       - name: axum
         because: "Protocol contracts are transport-independent DTOs, not HTTP routers"
     because: "Protocol is the standalone published JSON-RPC 2.0 contract; convert domain types at the daemon boundary"
+
+  runlark-cli-application:
+    forbid_external:
+      - name: axum
+        because: "Application services stay transport-agnostic; map AppError in routes/error.rs"
+      - name: tower-http
+        because: "Application services stay free of HTTP middleware"
+      - name: clap
+        because: "Application services stay free of CLI argument parsing"
+      - name: reqwest
+        because: "Application services run local durable transactions without HTTP client I/O"
+      - name: tokio-tungstenite
+        because: "Application services stay free of WebSocket transport"
+    because: "Application services depend only on lower persistence and domain layers"
 
   runlark-cli:
     may_depend_on:
@@ -254,6 +301,24 @@ rules:
     because: "Storybook stories exercise UI kit adapters and views without being imported by production code"
 
 examples:
+  - from: crates/runlark-domain/src/kernel/plan.rs
+    to: crates/runlark-domain/src/lib.rs
+    expect: rejected
+  - from: crates/runlark-cli/src/application/work_planning.rs
+    to: crates/runlark-cli/src/routes/mod.rs
+    expect: rejected
+  - from: crates/runlark-cli/src/application/work_planning.rs
+    to: crates/runlark-cli/src/state.rs
+    expect: rejected
+  - from: crates/runlark-cli/src/routes/task_planning.rs
+    to: crates/runlark-cli/src/application/work_planning.rs
+    expect: allowed
+  - from: crates/runlark-cli/src/chat/task_ops.rs
+    to: crates/runlark-cli/src/application/work_planning.rs
+    expect: allowed
+  - from: crates/runlark-local/src/lib.rs
+    to: crates/runlark-cli/src/application/mod.rs
+    expect: rejected
   - from: crates/runlark-domain/src/lib.rs
     to: crates/runlark-local/src/lib.rs
     expect: rejected

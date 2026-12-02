@@ -16,7 +16,7 @@ use axum::Router;
 use axum::middleware;
 use axum::routing::{delete, get, patch, post};
 use runlark_domain::Timestamp;
-use runlark_local::{ReconciliationEngine, initialize_schema, open_sqlite};
+use runlark_local::{ReconciliationEngine, migrate_data_dir, open_sqlite};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::signal;
@@ -214,7 +214,9 @@ pub async fn run_daemon_with_dsh(
 
     tracing::info!("Initializing SQLite database at {:?}", db_path);
     let mut conn = open_sqlite(&db_path)?;
-    initialize_schema(&conn)?;
+    if let Some(backup_path) = migrate_data_dir(&conn, &data_dir)? {
+        tracing::info!("Wrote pre-migration SQLite backup to {:?}", backup_path);
+    }
 
     let now = AppState::current_timestamp_ms();
     let inflight = ReconciliationEngine::reconcile_on_startup(&mut conn, Timestamp(now))?;

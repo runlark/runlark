@@ -1,7 +1,8 @@
 use runlark_domain::{
     ArtifactDigest, CommandId, CursorSeq, DecisionId, DomainError, DraftId, ProjectId, QuestionId,
-    RunId, SessionId, TaskId, TransitionError,
+    Revision, RunId, SessionId, TaskId, TransitionError,
 };
+use std::path::PathBuf;
 use thiserror::Error;
 
 /// Storage and persistence errors for local `SQLite` and CAS operations.
@@ -24,6 +25,15 @@ pub enum StorageError {
 
     #[error("Command payload conflict: command {0} exists with differing payload")]
     CommandPayloadConflict(CommandId),
+
+    #[error("Revision mismatch: expected {expected}, actual {actual}")]
+    RevisionMismatch {
+        expected: Revision,
+        actual: Revision,
+    },
+
+    #[error("Command `{0}` has migrated to an application service")]
+    MigratedCommand(&'static str),
 
     #[error("Session not found: {0}")]
     SessionNotFound(SessionId),
@@ -64,6 +74,27 @@ pub enum StorageError {
         expected: String,
         actual: String,
     },
+
+    #[error(
+        "database schema version {database_max} is newer than binary maximum {binary_max}; run a matching build or restore a backup"
+    )]
+    SchemaFromNewerBuild { database_max: i64, binary_max: i64 },
+
+    #[error(
+        "schema migration {version} checksum differs from this binary's SQL; run the matching build or restore a backup"
+    )]
+    SchemaMigrationChanged { version: i64 },
+
+    #[error(
+        "schema migrations out of order: missing {missing:?} before applied version {applied_after}; run a matching build or restore a backup"
+    )]
+    SchemaMigrationsOutOfOrder {
+        missing: Vec<i64>,
+        applied_after: i64,
+    },
+
+    #[error("pre-migration backup failed at {}: {reason}", path.display())]
+    BackupFailed { path: PathBuf, reason: String },
 
     #[error("Invalid storage state: {0}")]
     InvalidState(String),

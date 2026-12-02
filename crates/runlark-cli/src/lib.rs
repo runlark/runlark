@@ -1,9 +1,11 @@
+pub mod application;
 pub mod chat;
 pub mod cli;
 pub mod daemon;
 pub mod dsh_events;
 pub mod dsh_subscriber;
 pub mod git_pr;
+pub mod logging;
 pub mod outbox;
 pub mod plugin;
 pub mod repair;
@@ -17,6 +19,7 @@ pub mod team_sync;
 pub mod verification;
 pub mod worktree;
 
+pub use application::{AfterCommit, AppError, CommandOutcome};
 pub use chat::{ChatDispatchRequest, ChatDispatchResponse, dispatch_chat_command};
 pub use daemon::{build_router, run_daemon, run_daemon_with_dsh};
 pub use dsh_events::{

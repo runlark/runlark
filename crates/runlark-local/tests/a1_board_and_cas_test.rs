@@ -1,14 +1,15 @@
+use runlark_domain::kernel::plan::{PlanCommand, PlanDecider};
 use runlark_domain::{
     ActorRole, ArtifactDigest, ArtifactKind, AttachArtifactCommand, AttemptOutcome, BoardCommand,
-    BudgetPolicy, CommandId, CreateProjectCommand, CreateTaskCommand, DecisionId, DecisionKind,
-    MoveTaskStageCommand, PolicyDigest, ProjectId, RecordAttemptCommand, RecordDecisionCommand,
-    Revision, Run, RunId, RunStatus, Session, SessionId, SessionStatus, TaskId, TaskKind,
-    TaskStage, Timestamp, TransitionError, UpdateTaskPlanCommand, WorkflowStage,
+    BudgetPolicy, CommandId, CreateProjectCommand, CreateTaskCommand, Decider, DecisionId,
+    DecisionKind, MoveTaskStageCommand, PolicyDigest, ProjectId, RecordAttemptCommand,
+    RecordDecisionCommand, Revision, Run, RunId, RunStatus, Session, SessionId, SessionStatus,
+    TaskId, TaskKind, TaskStage, Timestamp, TransitionError, WorkflowStage, fold,
 };
 use runlark_local::{
     ArtifactCasStore, AttemptStore, BoardCommandOutcome, BoardProjection, BoardStore,
-    DecisionStore, ProjectStore, SessionStore, StorageError, TaskStore, initialize_schema,
-    open_in_memory, open_sqlite,
+    DecisionStore, ProjectStore, Repository, SessionStore, StorageError, TaskPlanRepository,
+    TaskStore, initialize_schema, open_in_memory, open_sqlite,
 };
 use tempfile::TempDir;
 
@@ -197,17 +198,25 @@ fn test_board_commands_decisions_and_cost_ledger_roundtrip() {
         BoardStore::apply_board_command(&mut conn, &cmd, Timestamp(1100)).expect("move stage");
     }
 
-    let task_before_plan = TaskStore::get_task(&conn, &TaskId::from("task_1"))
-        .unwrap()
-        .unwrap();
-    let plan_cmd = BoardCommand::UpdateTaskPlan(UpdateTaskPlanCommand {
-        command_id: CommandId::from("cmd_plan_1"),
-        task_id: TaskId::from("task_1"),
-        plan_text: "1. Migrate schema\n2. Add CAS".to_string(),
-        expected_revision: task_before_plan.revision,
-        created_at: Timestamp(1200),
-    });
-    BoardStore::apply_board_command(&mut conn, &plan_cmd, Timestamp(1200)).expect("update plan");
+    let loaded_plan =
+        <TaskPlanRepository as Repository<PlanDecider>>::load(&conn, &TaskId::from("task_1"))
+            .expect("load plan");
+    let plan_events = PlanDecider::decide(
+        &PlanCommand::Update {
+            text: "1. Migrate schema\n2. Add CAS".to_string(),
+        },
+        &loaded_plan.state,
+    )
+    .expect("decide plan");
+    let next_plan = fold::<PlanDecider>(loaded_plan.state, &plan_events);
+    <TaskPlanRepository as Repository<PlanDecider>>::save(
+        &conn,
+        &TaskId::from("task_1"),
+        loaded_plan.revision,
+        &next_plan,
+        Timestamp(1200),
+    )
+    .expect("save plan");
 
     let task_now = TaskStore::get_task(&conn, &TaskId::from("task_1"))
         .unwrap()

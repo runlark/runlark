@@ -1,6 +1,7 @@
 use crate::budget::BudgetPolicy;
 use crate::error::TransitionError;
 use crate::id::{ProjectId, Revision, RunId, SessionId, TaskId, Timestamp};
+use crate::kernel::plan::PlanState;
 use serde::{Deserialize, Serialize};
 
 /// Classification of a task determining whether planning/clarification stages are required.
@@ -135,6 +136,15 @@ pub struct Task {
     pub revision: Revision,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl From<&Task> for PlanState {
+    fn from(task: &Task) -> Self {
+        Self::Present {
+            version: task.plan_version,
+            text: task.plan_text.clone(),
+        }
+    }
 }
 
 /// Validates a board stage move on `task`, enforcing human-only acceptance and active-run guards.

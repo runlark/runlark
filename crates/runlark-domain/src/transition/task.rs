@@ -62,39 +62,6 @@ pub fn move_task_stage(
     })
 }
 
-/// Updates a task's plan text and increments `plan_version`.
-///
-/// # Errors
-/// Returns [`TransitionError::RevisionMismatch`] if `expected_revision` does not match.
-pub fn update_task_plan(
-    task: &Task,
-    plan_text: impl Into<String>,
-    expected_revision: Revision,
-    now: Timestamp,
-) -> Result<TaskTransitionOutcome, TransitionError> {
-    if task.revision != expected_revision {
-        return Err(TransitionError::RevisionMismatch {
-            expected: expected_revision,
-            actual: task.revision,
-        });
-    }
-
-    let mut next = task.clone();
-    next.plan_text = Some(plan_text.into());
-    next.plan_version = task.plan_version.saturating_add(1);
-    next.revision = Revision(task.revision.0 + 1);
-    next.updated_at = now;
-
-    Ok(TaskTransitionOutcome {
-        new_task: next.clone(),
-        events: vec![DomainEvent::TaskPlanUpdated {
-            task_id: next.id,
-            plan_version: next.plan_version,
-            timestamp: now,
-        }],
-    })
-}
-
 /// Attaches a new run/session to a task and transitions `Inbox`/`Ready` -> `InProgress`.
 ///
 /// # Errors
