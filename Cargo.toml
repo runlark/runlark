@@ -63,7 +63,7 @@ hex = "=0.4.3"
 tokio-postgres = "=0.7.18"
 deadpool-postgres = "=0.14.2"
 # 48.x is the Wasmtime LTS line; take only its patch releases.
-wasmtime = { version = "=48.0.10", default-features = false, features = [
+wasmtime = { version = "=48.0.11", default-features = false, features = [
   "cranelift",
   "component-model",
   "runtime",
