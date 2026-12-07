@@ -70,5 +70,5 @@ wasmtime = { version = "=48.0.10", default-features = false, features = [
   "std",
 ] }
 wit-parser = { version = "=0.263.0", default-features = false, features = ["decoding"] }
-wit-component = { version = "=0.263.0", default-features = false }
+wit-component = { version = "=0.264.0", default-features = false }
 wat = "=1.263.0"
