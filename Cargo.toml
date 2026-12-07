@@ -61,7 +61,7 @@ futures-util = "=0.3.34"
 sha2 = "=0.11.1"
 hex = "=0.4.3"
 tokio-postgres = "=0.7.18"
-deadpool-postgres = "=0.14.2"
+deadpool-postgres = "=0.15.0"
 # 48.x is the Wasmtime LTS line; take only its patch releases.
 wasmtime = { version = "=48.0.10", default-features = false, features = [
   "cranelift",
