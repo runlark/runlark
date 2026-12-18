@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Deps: обновлены `wasmtime` до LTS `48.0.12` (RUSTSEC-2026-0633..0643, 0646..0648) и `serde_json` до `1.0.157` (RUSTSEC-2026-0649, 0650, 0659).
+
 ## 0.1.0 — 2026-12-02
 
 - Docs (#50): документация (`README.md`, `AGENTS.md`, `PRODUCT.md`, `docs/{architecture,development,gates}.md`, `ROADMAP.md`, `.agents/skills/runlark-workflows/SKILL.md`) переписана вокруг 10 ограниченных контекстов `GLOSSARY.md` и решений `docs/adr/0001`–`0009`; удалены устаревшие планы эпохи legacy DSH (#81) — последние версии сохранены в истории: [docs/new-plan.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/new-plan.md) и [docs/dsh-spike.md](https://github.com/runlark/runlark/blob/1fcb63cc988aaede36ac189cbd64e8a0f183b05c/docs/dsh-spike.md).

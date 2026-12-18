@@ -34,7 +34,7 @@ runlark-cli = { path = "crates/runlark-cli", version = "0.1.0" }
 
 schemars = { version = "=1.2.3", features = ["raw_value"] }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 serde_path_to_error = "=0.1.20"
 thiserror = "=2.0.21"
 ts-rs = "=12.0.1"
@@ -63,7 +63,7 @@ hex = "=0.4.3"
 tokio-postgres = "=0.7.18"
 deadpool-postgres = "=0.14.2"
 # 48.x is the Wasmtime LTS line; take only its patch releases.
-wasmtime = { version = "=48.0.10", default-features = false, features = [
+wasmtime = { version = "=48.0.12", default-features = false, features = [
   "cranelift",
   "component-model",
   "runtime",
